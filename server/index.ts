@@ -61,6 +61,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(withDbContext);
 app.use("/api", async (_req, res, next) => {
   res.set("Cache-Control", "no-store");
+  res.set("X-Momentum-API", "projects-v1");
   next();
 });
 
