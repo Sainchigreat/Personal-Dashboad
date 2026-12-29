@@ -1,53 +1,46 @@
 /* Shared work uses the same surfaces and typography as the personal workspace. */
-.team-page > .tabs {
-  margin: 23px 0 20px;
+.team-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
 }
-.team-privacy,
 .team-demo-banner {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 12px 15px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
+  gap: 10px;
   color: var(--muted);
-  background: var(--blue-soft);
-  font-size: 11px;
+  font-size: 13px;
 }
-.team-privacy svg {
-  color: var(--accent);
-  flex: none;
-}
-.team-privacy strong,
 .team-demo-banner strong {
-  color: var(--text);
-  font-weight: 600;
-}
-.team-demo-banner {
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 10px;
-  border-color: var(--border-light);
-  background: var(--surface-2);
-}
-.team-demo-banner p {
-  margin-top: 3px;
+  font-weight: 500;
 }
 .team-demo-banner .button {
-  flex: none;
+  padding: 0 5px;
+}
+.team-toolbar .tabs {
+  flex-wrap: wrap;
 }
 .team-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-  gap: 12px;
-  margin-bottom: 15px;
+  gap: 20px;
+  margin-bottom: 20px;
 }
 .team-overview-grid,
 .team-people-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 15px;
+  gap: 20px;
   align-items: start;
+}
+.team-overview-grid {
+  align-items: stretch;
+}
+.team-toolbar .tabs {
+  max-width: 100%;
 }
 .team-panel {
   padding: 20px;
@@ -103,7 +96,7 @@
 .team-goal-meta {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -113,7 +106,7 @@
   gap: 10px;
   margin: 16px 0 7px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .team-goal-progress strong {
   color: var(--accent);
@@ -150,13 +143,13 @@
 }
 .team-summary-list strong,
 .team-invite-list strong {
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
 }
 .team-summary-list small,
 .team-invite-list small {
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 12px;
   color: var(--muted);
 }
 .team-task-list {
@@ -179,7 +172,7 @@
 .team-task-feedback {
   margin-top: 9px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
 }
 .team-task-detail strong,
@@ -230,12 +223,12 @@
   overflow-wrap: anywhere;
 }
 .team-member-name strong {
-  font-size: 11px;
+  font-size: 13px;
 }
 .team-member-name small {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .team-member-actions {
   display: flex;
@@ -250,7 +243,7 @@
   display: flex;
   gap: 11px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
 }
 .team-activity strong {
   color: var(--text);
@@ -259,7 +252,7 @@
   display: block;
   margin-top: 2px;
   color: var(--subtle);
-  font-size: 10px;
+  font-size: 12px;
 }
 .activity-dot {
   flex: none;
@@ -276,7 +269,7 @@
   flex-direction: column;
   gap: 7px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 .team-form-grid {
@@ -292,7 +285,7 @@
 .team-form-grid small,
 .team-form-help {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 400;
   line-height: 1.6;
 }
@@ -310,7 +303,7 @@
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface-2);
-  font-size: 11px;
+  font-size: 13px;
 }
 .team-submission p {
   margin-top: 7px;
@@ -344,7 +337,7 @@
 }
 .team-notice {
   color: var(--accent);
-  font-size: 11px;
+  font-size: 13px;
   margin: 10px 0;
 }
 .team-settings {
@@ -364,15 +357,37 @@
   }
 }
 @media (max-width: 600px) {
-  .team-privacy,
-  .team-demo-banner {
-    align-items: flex-start;
+  .team-toolbar .tabs {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .team-toolbar .tabs button {
+    font-size: 12px;
   }
   .team-demo-banner {
-    flex-direction: column;
+    width: 100%;
+    justify-content: space-between;
   }
   .team-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .team-stats .metric-card {
+    padding: 12px 10px;
+  }
+  .team-stats .metric-icon {
+    display: none;
+  }
+  .team-overview-grid {
+    gap: 12px;
+  }
+  .team-toolbar .tabs button {
+    padding: 8px 7px;
+  }
+  .team-toolbar {
+    gap: 6px;
+    margin-bottom: 12px;
   }
   .team-panel {
     padding: 16px;
@@ -387,8 +402,8 @@
   }
 }
 @media (max-width: 380px) {
-  .team-stats {
-    grid-template-columns: 1fr;
+  .team-toolbar .tabs button {
+    padding: 7px 4px;
   }
   .team-task-title {
     flex-wrap: wrap;

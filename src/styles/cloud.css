@@ -337,7 +337,7 @@
   color: var(--subtle);
 }
 .cloud-page code {
-  font-family: "DM Sans", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-family: "Inter", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 @media (max-width: 1050px) {
   .cloud-grid,

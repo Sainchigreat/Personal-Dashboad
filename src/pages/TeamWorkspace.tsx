@@ -50,18 +50,14 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
   if (loading && !data)
     return (
       <div className="page-wrap">
-        <PageHeader
-          title="Team Workspace"
-        />
+        <PageHeader title="Team Workspace" />
         <div className="panel team-loading">Loading your team workspace…</div>
       </div>
     );
   if (!data)
     return (
       <div className="page-wrap">
-        <PageHeader
-          title="Team Workspace"
-        />
+        <PageHeader title="Team Workspace" />
         <div className="panel team-loading">
           <p role="alert">
             {loadError || "Unable to load the team workspace."}
@@ -276,25 +272,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           </button>
         </div>
       )}
-      {auth.previewEnabled && (
-        <div className="team-demo-banner">
-          <div>
-            <strong>
-              {auth.browserDemo
-                ? "Sample team"
-                : "Public sandbox · not private"}
-            </strong>
-
-          </div>
-          {auth.browserDemo && (
-            <Button onClick={() => void switchDemo()} disabled={busy}>
-              {me.role === "member"
-                ? "View as owner"
-                : "View as member"}
-            </Button>
-          )}
-        </div>
-      )}
       {error && !dialog && (
         <div className="form-error" role="alert">
           {error}
@@ -305,20 +282,41 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           {notice}
         </div>
       )}
-      <Tabs
-        selected={tab}
-        onChange={setTab}
-        tabs={[
-          { id: "overview", label: "Overview" },
-          {
-            id: "work",
-            label: manager ? "Assignments" : "My assignments",
-            count: data.tasks.length,
-          },
-          { id: "goals", label: "Shared goals", count: data.goals.length },
-          { id: "people", label: "People" },
-        ]}
-      />
+      <div className="team-toolbar">
+        <Tabs
+          selected={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "overview", label: "Overview" },
+            {
+              id: "work",
+              label: "Assignments",
+            },
+            { id: "goals", label: "Goals" },
+            { id: "people", label: "People" },
+          ]}
+        />
+        {auth.previewEnabled && (
+          <div className="team-demo-banner">
+            <div>
+              <strong>
+                {auth.browserDemo
+                  ? "Sample team"
+                  : "Public sandbox · not private"}
+              </strong>
+            </div>
+            {auth.browserDemo && (
+              <Button
+                variant="ghost"
+                onClick={() => void switchDemo()}
+                disabled={busy}
+              >
+                {me.role === "member" ? "View as owner" : "View as member"}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
       {tab === "overview" && (
         <>
           <div className="team-stats">
@@ -397,18 +395,13 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
                   ))}
                 </div>
               ) : (
-                <EmptyState
-                  icon={CheckSquare2}
-                  title="Your list is clear"
-                />
+                <EmptyState icon={CheckSquare2} title="No assignments" />
               )}
             </section>
           </div>
           {data.activity.length > 0 && (
             <section className="panel team-panel team-activity-panel">
-              <SectionHeading
-                title="Recent team activity"
-              />
+              <SectionHeading title="Recent team activity" />
               <div className="team-activity">
                 {data.activity.slice(0, 8).map((event) => (
                   <div key={event.id}>
@@ -462,9 +455,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
       {tab === "people" && (
         <div className="team-people-layout">
           <section className="panel team-panel">
-            <SectionHeading
-              title="Team members"
-            />
+            <SectionHeading title="Team members" />
             <div className="team-member-list">
               {data.members.map((person) => {
                 const canChange =

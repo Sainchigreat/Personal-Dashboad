@@ -19,7 +19,7 @@ import TeamWorkspace from "./TeamWorkspace";
 
 type Page = "workspace" | "day" | "settings";
 const portalPages = [
-  { page: "workspace" as Page, label: "Team Workspace", icon: LayoutGrid },
+  { page: "workspace" as Page, label: "Overview", icon: LayoutGrid },
   { page: "day" as Page, label: "My assignments", icon: CheckSquare2 },
   { page: "settings" as Page, label: "Settings", icon: Settings2 },
 ];
@@ -85,15 +85,14 @@ export default function TeamPortal({
           </span>
           <span>
             <strong>{data?.workspace.name || "Team Workspace"}</strong>
-            <small>Shared work only</small>
           </span>
         </div>
         <nav className="sidebar-nav" aria-label="Main navigation">
           <div className="nav-group">
-            <div className="nav-heading">YOUR WORKSPACE</div>
             {portalPages.map((item) => (
               <button
                 key={item.page}
+                aria-current={page === item.page ? "page" : undefined}
                 className={`nav-item ${page === item.page ? "active" : ""}`}
                 onClick={() => navigate(item.page)}
               >
@@ -131,7 +130,7 @@ export default function TeamPortal({
             <Menu size={19} />
           </button>
           <div className="breadcrumbs">
-            <span>Workspace</span>
+            <span>{data?.workspace.name || "Team"}</span>
             <ChevronRight size={14} />
             <strong>
               {portalPages.find((item) => item.page === page)?.label}
@@ -169,7 +168,6 @@ export default function TeamPortal({
               signOut={signOut}
             />
           )}
-
         </main>
       </div>
     </div>
@@ -203,9 +201,7 @@ function MemberDay() {
   );
   return (
     <div className="page-wrap team-page">
-      <PageHeader
-        title="My assignments"
-      />
+      <PageHeader title="My assignments" />
       {loading && !data ? (
         <div className="panel team-loading">Loading your assignments…</div>
       ) : !data ? (
@@ -218,19 +214,12 @@ function MemberDay() {
       ) : (
         <>
           <section className="panel team-panel">
-            <SectionHeading
-              title="Ready to move forward"
-            />
-            <TeamWorkList
-              tasks={current}
-              emptyText="No current assignments"
-            />
+            <SectionHeading title="Ready to move forward" />
+            <TeamWorkList tasks={current} emptyText="No current assignments" />
           </section>
           {upcoming.length > 0 && (
             <section className="panel team-panel team-spaced">
-              <SectionHeading
-                title="Coming up"
-              />
+              <SectionHeading title="Coming up" />
               <TeamWorkList
                 tasks={upcoming}
                 emptyText="No upcoming assignments"
@@ -239,13 +228,8 @@ function MemberDay() {
           )}
           {finished.length > 0 && (
             <section className="panel team-panel team-spaced">
-              <SectionHeading
-                title="Reviewed work"
-              />
-              <TeamWorkList
-                tasks={finished}
-                emptyText="No reviewed work"
-              />
+              <SectionHeading title="Reviewed work" />
+              <TeamWorkList tasks={finished} emptyText="No reviewed work" />
             </section>
           )}
         </>
@@ -284,13 +268,9 @@ function TeamSettings({
   }
   return (
     <div className="page-wrap team-page">
-      <PageHeader
-        title="Settings"
-      />
+      <PageHeader title="Settings" />
       <section className="panel team-panel team-settings">
-        <SectionHeading
-          title="Appearance"
-        />
+        <SectionHeading title="Appearance" />
         <label>
           Theme
           <select
@@ -319,9 +299,7 @@ function TeamSettings({
         )}
       </section>
       <section className="panel team-panel team-settings team-spaced">
-        <SectionHeading
-          title="Account"
-        />
+        <SectionHeading title="Account" />
         <p>{auth.email}</p>
         <p className="team-form-help">
           Role: {data?.membership.role || "team member"}

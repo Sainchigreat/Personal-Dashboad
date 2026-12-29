@@ -58,7 +58,7 @@
 .metric-label {
   min-width: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -72,7 +72,7 @@
 .metric-value {
   color: var(--text);
   font:
-    600 23px/1.1 "DM Sans",
+    600 25px/1.15 "Inter",
     sans-serif;
   letter-spacing: -0.035em;
   margin-top: 15px;
@@ -86,7 +86,7 @@
 }
 .metric-detail {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   margin-top: 6px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -123,7 +123,7 @@
   border-top: 1px solid var(--border);
   background: transparent;
   color: var(--accent);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   text-align: left;
 }
@@ -154,13 +154,13 @@
 }
 .project-ring strong {
   font:
-    600 25px/1 "DM Sans",
+    600 25px/1 "Inter",
     sans-serif;
 }
 .project-ring span {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .project-legend {
   min-width: 0;
@@ -173,14 +173,14 @@
   align-items: center;
   gap: 8px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .project-legend > div > span:nth-child(2) {
   flex: 1;
 }
 .project-legend strong {
   color: var(--text);
-  font-size: 11px;
+  font-size: 12px;
 }
 .legend-dot {
   width: 8px;
@@ -219,12 +219,12 @@
   white-space: nowrap;
 }
 .project-preview-list strong {
-  font-size: 10px;
+  font-size: 12px;
 }
 .project-preview-list small {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .project-preview-list svg {
   flex: none;
@@ -281,7 +281,7 @@
 .cycle-focus-card p,
 .next-chapter-card p {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
 }
@@ -295,7 +295,7 @@
   border: 0;
   background: none;
   color: var(--lavender);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
 }
 .dashboard-upcoming-list {
@@ -351,12 +351,12 @@
   white-space: nowrap;
 }
 .dashboard-upcoming-copy strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 .dashboard-upcoming-copy small {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
 }
 .dashboard-upcoming-empty {
   display: flex;
@@ -376,12 +376,12 @@
   color: var(--muted);
 }
 .dashboard-upcoming-empty strong {
-  font-size: 11px;
+  font-size: 12px;
 }
 .dashboard-upcoming-empty p {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .next-chapter-card {
@@ -411,7 +411,7 @@
 }
 .goal-engine-item > strong {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 .goal-engine-item > b {
@@ -421,7 +421,7 @@
 }
 .goal-engine-item > small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 .goal-engine-track {
@@ -476,7 +476,7 @@
   font-size: 13px;
 }
 .dashboard-more .project-preview-list small {
-  font-size: 11px;
+  font-size: 12px;
 }
 .dashboard-page .rollover-prompt {
   margin: 0;
@@ -495,7 +495,7 @@
   text-align: left;
   display: block;
   align-content: start;
-  padding: 19px var(--pad) 21px;
+  padding: 18px var(--pad) 19px;
   line-height: 1.3;
   transition: border-color 0.15s;
   overflow-wrap: anywhere;
@@ -516,17 +516,29 @@
 }
 .summary-item svg,
 .dashboard-title > button:not(.button) {
-  background: var(--surface-3);
-  color: var(--text);
+  background: transparent;
+  color: var(--subtle);
   border: 1px solid transparent;
-  padding: 5px;
-  width: 28px;
-  height: 28px;
+  padding: 1px;
+  width: 21px;
+  height: 21px;
   border-radius: 50%;
   flex: none;
 }
+.summary-track {
+  margin-top: 15px;
+  height: 5px;
+  background: var(--progress-ring);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.summary-track > div {
+  background: var(--chart-active);
+  height: 100%;
+  border-radius: inherit;
+}
 .summary-item strong {
-  font-size: clamp(26px, 2.75cqw, 36px);
+  font-size: clamp(26px, 2.9cqw, 36px);
   font-weight: 600;
   letter-spacing: -0.04em;
 }
@@ -696,7 +708,7 @@
   width: 100%;
   fill: none;
   stroke: var(--surface-3);
-  stroke-width: 20;
+  stroke-width: 18;
   stroke-linecap: round;
 }
 .daily-arc .arc-value {
@@ -707,8 +719,8 @@
   position: absolute;
   bottom: 1%;
   font-size: clamp(31px, 3cqw, 40px);
-  font-weight: 500;
-  letter-spacing: -0.05em;
+  font-weight: 600;
+  letter-spacing: -0.035em;
 }
 .daily-breakdown {
   display: flex;
@@ -817,10 +829,10 @@
   background: #3692f2;
 }
 .task-dot[data-category="Creative Studio"] {
-  background: #de3d9c;
+  background: #3981b6;
 }
 .task-dot[data-category="Personal Brand"] {
-  background: #e2a32f;
+  background: #0a709d;
 }
 .task-dot[data-category="Next Chapter"] {
   background: #12ac80;
@@ -881,7 +893,7 @@
   font-weight: 600;
 }
 .dashboard-date-tile small {
-  font-size: 11px;
+  font-size: 12px;
   color: inherit;
 }
 .dashboard-more :is(.cycle-focus-card, .next-chapter-card) {
@@ -896,7 +908,7 @@
 }
 .dashboard-more
   :is(.cycle-focus-top > span:nth-child(2), .next-chapter-top small) {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.04em;
   font-weight: 600;
 }
@@ -1098,7 +1110,7 @@
     margin: 2px 0 0;
   }
   .daily-breakdown {
-    font-size: 11px;
+    font-size: 12px;
     gap: 3px;
   }
   .daily-breakdown > div {
@@ -1120,7 +1132,7 @@
   }
   .plot-grid span,
   .point-day {
-    font-size: 10px;
+    font-size: 12px;
   }
   .activity-plot {
     margin: 24px 12px 30px 21px;
@@ -1148,14 +1160,14 @@
   }
   .dashboard-task-priority {
     padding: 3px 6px;
-    font-size: 11px;
+    font-size: 12px;
   }
   .dashboard-task {
     column-gap: 7px;
   }
   .task-category,
   .task-estimate {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 @media (max-width: 800px) {

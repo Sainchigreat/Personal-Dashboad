@@ -109,10 +109,20 @@ const bannerStyles = `
 // The static image is shown only if a third-party previewer cannot start the
 // application. React replaces it as soon as the real interface mounts.
 const lightScreenshot = readFileSync(
-  resolve(root, "preview/screenshot-light.png"),
+  resolve(
+    root,
+    personal
+      ? "preview/screenshot-dashboard.png"
+      : "preview/screenshot-light.png",
+  ),
 ).toString("base64");
 const mobileScreenshot = readFileSync(
-  resolve(root, "preview/screenshot-mobile.png"),
+  resolve(
+    root,
+    personal
+      ? "preview/screenshot-dashboard-mobile.png"
+      : "preview/screenshot-mobile.png",
+  ),
 ).toString("base64");
 const fallback = `<div id="visual-fallback"><div class="fallback-message"><strong>Visual preview.</strong> Open the downloaded HTML in a browser to try the interactive dashboard.</div><picture><source media="(max-width: 600px)" srcset="data:image/png;base64,${mobileScreenshot}"><img alt="Visual example of the Momentum planner" src="data:image/png;base64,${lightScreenshot}"></picture></div>`;
 let html = builtHtml
@@ -136,5 +146,5 @@ writeFileSync(
   html,
 );
 console.log(
-  `Standalone preview written to preview-dist/index.html (${Math.round(Buffer.byteLength(html) / 1024)} KB).`,
+  `Standalone preview written to preview-dist/${personal ? "personal" : "index"}.html (${Math.round(Buffer.byteLength(html) / 1024)} KB).`,
 );

@@ -22,7 +22,7 @@ import {
   Radio,
   Search,
   Settings2,
-  Sparkles,
+  UserRound,
   UsersRound,
   Target,
   X,
@@ -53,10 +53,6 @@ const groups: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   {
-    title: "COLLABORATION",
-    items: [{ page: "team", label: "Team Workspace", icon: UsersRound }],
-  },
-  {
     title: "SYSTEM",
     items: [
       { page: "cloud", label: "Momentum Cloud", icon: CloudCog },
@@ -64,7 +60,11 @@ const groups: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
 ];
-export const allNav = groups.flatMap((group) => group.items);
+// Team access lives in the workspace switcher. Keep it in settings and search.
+export const allNav: NavItem[] = [
+  ...groups.flatMap((group) => group.items),
+  { page: "team", label: "Team Workspace", icon: UsersRound },
+];
 export const optionalNav = allNav.filter(
   (item) => !["day", "week", "goals", "work", "settings"].includes(item.page),
 );
@@ -168,6 +168,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <ChevronDown size={13} />
     </label>
   );
+  const currentNav = [
+    "course",
+    "studio",
+    "brand",
+    "chapter",
+    "speakers",
+    "pipeline",
+  ].includes(page)
+    ? "work"
+    : page;
   const selectedPage = allNav.find((item) => item.page === page);
   const initials =
     data.settings.name
@@ -296,17 +306,19 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <X size={18} />
           </button>
         </div>
-        {tools.includes("team") && (
+        {(tools.includes("team") || page === "team") && (
           <div className="workspace-switcher">
             <button
               className="workspace-label"
               aria-expanded={workspaceOpen}
               aria-label="Switch workspace"
+              aria-haspopup="menu"
+              title="Switch workspace"
               onClick={() => setWorkspaceOpen((value) => !value)}
             >
               <span className="workspace-icon">
                 {page === "team" ? (
-                  <UsersRound size={14} />
+                  <UsersRound size={16} />
                 ) : (
                   <Layers size={17} />
                 )}
@@ -327,9 +339,9 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     navigate("day");
                   }}
                 >
-                  <Sparkles size={14} />
+                  <UserRound size={16} />
                   <span>
-                    <strong>Personal</strong>
+                    <strong>My workspace</strong>
                   </span>
                 </button>
                 <button
@@ -339,7 +351,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                     navigate("team");
                   }}
                 >
-                  <UsersRound size={14} />
+                  <UsersRound size={16} />
                   <span>
                     <strong>Team workspace</strong>
                   </span>
@@ -365,23 +377,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 {group.items.map((item) => (
                   <button
                     key={item.page}
-                    aria-current={
-                      page === item.page ||
-                      (item.page === "work" &&
-                        [
-                          "course",
-                          "studio",
-                          "brand",
-                          "chapter",
-                          "speakers",
-                          "pipeline",
-                        ].includes(page))
-                        ? "page"
-                        : undefined
-                    }
+                    aria-current={currentNav === item.page ? "page" : undefined}
                     title={item.label}
                     aria-label={item.label}
-                    className={`nav-item ${page === item.page ? "active" : ""}`}
+                    className={`nav-item ${currentNav === item.page ? "active" : ""}`}
                     onClick={() => navigate(item.page)}
                   >
                     <item.icon size={17} strokeWidth={1.7} />
@@ -390,26 +389,11 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 ))}
               </div>
             ))}
-          {business && data.cycles.length > 1 && cyclePicker}
+          {page !== "team" && business && data.cycles.length > 1 && cyclePicker}
         </nav>
-        <div className="sidebar-bottom">
-          {auth.previewEnabled && !auth.browserDemo && (
-            <div className="preview-label">
-              {"Sandbox preview · not private"}
-            </div>
-          )}
-          <button
-            className="profile-button"
-            aria-label="Profile and settings"
-            onClick={() => navigate("settings")}
-          >
-            <span className="avatar">{initials}</span>
-            <span className="profile-copy">
-              <strong>{data.settings.name}</strong>
-            </span>
-            <ChevronDown size={14} />
-          </button>
-        </div>
+        {auth.previewEnabled && !auth.browserDemo && (
+          <div className="preview-label">Public sandbox</div>
+        )}
       </aside>
       <div className="main-shell">
         <header className={page === "command" ? "topbar" : "topbar module-bar"}>
@@ -447,13 +431,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               aria-label="Search workspace"
               onClick={() => setSearchOpen(true)}
             >
-              <Search size={15} />
+              <Search size={17} />
               <span>Search</span>
               <kbd aria-hidden="true">
                 {navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}
               </kbd>
             </button>
-            {business && data.cycles.length > 1 && cyclePicker}
+            {page !== "team" &&
+              business &&
+              data.cycles.length > 1 &&
+              cyclePicker}
             <div className="popover-anchor">
               <IconButton
                 icon={Bell}
@@ -491,7 +478,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               )}
             </div>
-            {actions.length > 1 && (
+            {page !== "team" && actions.length > 1 && (
               <div className="popover-anchor">
                 <Button
                   variant="primary"
@@ -527,6 +514,16 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 )}
               </div>
             )}
+            <button
+              className="profile-button"
+              aria-label="Profile and settings"
+              onClick={() => navigate("settings")}
+            >
+              <span className="avatar">{initials}</span>
+              <span className="profile-copy">
+                <strong>{data.settings.name}</strong>
+              </span>
+            </button>
           </div>
         </header>
         <main className="main-content">{children}</main>

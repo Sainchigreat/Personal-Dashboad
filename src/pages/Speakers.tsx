@@ -79,19 +79,22 @@ export default function Speakers({ projectId }: { projectId?: string }) {
   return (
     <div className="page-wrap">
       <div className="speaker-toolbar">
-        {data.speakers.length > 0 &&
-          FILTERS.map((item) => (
-            <button
-              key={item.value}
-              className={filter === item.value ? "chip active" : "chip"}
-              onClick={() => {
-                setFilter(item.value);
-                setSelected(null);
-              }}
-            >
-              {item.label}
-            </button>
-          ))}
+        {data.speakers.length > 0 && (
+          <select
+            aria-label="Invitation status filter"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setSelected(null);
+            }}
+          >
+            {FILTERS.map((i) => (
+              <option key={i.value} value={i.value}>
+                {i.value === "all" ? "All speakers" : i.label}
+              </option>
+            ))}
+          </select>
+        )}
         <form onSubmit={addSpeaker} className="goal-create speaker-add">
           <input
             aria-label="New speaker name"

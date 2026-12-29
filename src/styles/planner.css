@@ -1,5 +1,5 @@
 .planner {
-  max-width: 850px;
+  max-width: 900px;
   padding-block: clamp(8px, 3.4vh, 48px);
   font-size: 15px;
 }
@@ -24,7 +24,7 @@
   margin: 0;
   font-size: 30px;
   font-weight: 600;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 .planner .page-actions {
@@ -87,11 +87,8 @@
   outline: 2px solid var(--accent);
 }
 .planner .panel {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  box-shadow:
-    0 2px 4px #17223906,
-    0 1px 1px #17223904;
+  border-radius: var(--card-radius);
+  box-shadow: var(--card-shadow);
 }
 .date-strip,
 .weekday-picker > div {
@@ -100,7 +97,7 @@
   gap: 8px;
 }
 .date-strip {
-  padding: 22px 24px;
+  padding: 18px 24px;
   border-bottom: 1px solid var(--border);
 }
 .date-strip button,
@@ -119,14 +116,14 @@
   display: grid;
   justify-items: center;
   gap: 5px;
-  padding: 12px 0 16px;
+  padding: 10px 0 14px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
   border-radius: 11px;
 }
 .date-strip strong {
-  font-size: 23px;
+  font-size: 21px;
   font-weight: 600;
   color: var(--text);
   letter-spacing: -0.03em;
@@ -134,16 +131,26 @@
 .date-strip button[aria-current="date"] strong {
   color: var(--accent);
 }
-.date-strip button[aria-pressed="true"],
 .date-strip button[aria-pressed="true"] strong,
 .weekday-picker button[aria-pressed="true"],
 .chip.active {
-  background: var(--accent);
-  color: var(--surface-inverse, #fff);
+  background: var(--accent-strong);
+  color: #fff;
+}
+.date-strip button[aria-pressed="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.date-strip strong {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
 }
 .date-strip i {
   position: absolute;
-  bottom: 7px;
+  bottom: 5px;
   border-radius: 50%;
   background: currentColor;
   width: 4px;
@@ -158,7 +165,7 @@
 }
 .plan-body h2 {
   margin-right: 0;
-  font-size: 19px;
+  font-size: 18px;
 }
 .plan-body .plan-head .button,
 .plan-body .plan-head > :last-child:not(.button + .icon-button) {
@@ -224,7 +231,7 @@
 .plan-footer .button.ghost {
   font-weight: 500;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   padding-inline: 5px;
 }
 .week-line,
@@ -447,7 +454,9 @@
     border-radius: 9px;
   }
   .date-strip strong {
-    font-size: 19px;
+    font-size: 17px;
+    width: 32px;
+    height: 32px;
   }
   .plan-body {
     padding: 15px 14px 19px;

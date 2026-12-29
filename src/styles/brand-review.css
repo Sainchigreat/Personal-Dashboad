@@ -31,7 +31,7 @@
 }
 .content-count strong {
   color: var(--text);
-  font: 600 24px "DM Sans";
+  font: 600 24px "Inter";
 }
 .content-count span {
   color: var(--muted);
@@ -208,7 +208,7 @@
   display: block;
 }
 .review-stat strong {
-  font: 600 18px "DM Sans";
+  font: 600 18px "Inter";
   margin-top: 10px;
   white-space: nowrap;
   overflow: hidden;

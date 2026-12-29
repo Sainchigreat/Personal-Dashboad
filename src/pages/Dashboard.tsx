@@ -196,6 +196,15 @@ export default function Dashboard() {
                 of {money ? compactTarget(target) : target}
               </small>
             )}
+            {target > 0 && (
+              <div className="summary-track" aria-hidden="true">
+                <div
+                  style={{
+                    width: Math.min(100, percentage(value, target)) + "%",
+                  }}
+                />
+              </div>
+            )}
           </button>
         ))}
       </section>
@@ -204,7 +213,7 @@ export default function Dashboard() {
         <section className="panel daily-card">
           <div className="dashboard-title">
             <h2>Daily progress</h2>
-            <button aria-label="Open My Day" onClick={() => setPage("day")}>
+            <button aria-label="Open Today" onClick={() => setPage("day")}>
               <ArrowUpRight size={17} />
             </button>
           </div>
@@ -303,10 +312,7 @@ export default function Dashboard() {
                 </div>
               ))
             ) : (
-              <EmptyState
-                icon={ListTodo}
-                title="No tasks for today"
-              />
+              <EmptyState icon={ListTodo} title="No tasks for today" />
             )}
           </div>
         </section>

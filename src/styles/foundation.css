@@ -1,7 +1,6 @@
 /* Shared workspace colors and surfaces. */
 :root {
   font-family:
-    "DM Sans",
     "Inter",
     -apple-system,
     BlinkMacSystemFont,
@@ -12,73 +11,75 @@
   --sidebar: #ffffff;
   --topbar: #ffffff;
   --surface: #ffffff;
-  --surface-2: #f9fafb;
-  --surface-3: #f1f2f5;
+  --surface-2: #f8fafc;
+  --surface-3: #eff2f6;
   --input: #ffffff;
-  --border: #e5e7eb;
-  --border-light: #d7dae1;
-  --text: #121827;
-  --muted: #535b6c;
-  --subtle: #697283;
-  --accent: #6036c1;
-  --accent-strong: #683ece;
-  --accent-hover: #5630b5;
-  --accent-soft: #f1edfc;
-  --progress-ring: #f1f2f5;
+  --border: #e2e6eb;
+  --border-light: #d5dbe3;
+  --text: #111927;
+  --muted: #505b6c;
+  --subtle: #667284;
+  --accent: #0862ce;
+  --accent-strong: #0b6de5;
+  --accent-hover: #045abe;
+  --accent-soft: #eaf3ff;
+  --progress-ring: #eff2f6;
   --hover: #f5f6f9;
-  --gold: #805a06;
-  --lavender: #6542a1;
-  --lavender-soft: #f1eaff;
+  --gold: #135eae;
+  --lavender: #17649e;
+  --lavender-soft: #e9f5ff;
   --peach: #ad4050;
   --peach-soft: #ffe9ea;
-  --yellow: #805a06;
-  --yellow-soft: #fff2c6;
-  --blue-soft: #f6f5fd;
-  --chart-active: #7243db;
+  --yellow: #135eae;
+  --yellow-soft: #eaf4ff;
+  --blue-soft: #f3f8ff;
+  --chart-active: #1979ed;
   --chart-completed: #13936a;
   --gold-strong: #13936a;
   --danger: #a6363f;
   --danger-soft: #fff0f0;
   --shadow: 0 20px 50px #2532521c;
-  --series-planned: #dc2197;
-  --series-done: #6733ca;
+  --series-planned: #41a5ef;
+  --series-done: #115fce;
   --line: var(--border);
   --surface-muted: var(--surface-2);
+  --card-shadow: 0 1px 2px #14263e0a, 0 2px 4px #14263e04;
+  --card-radius: 10px;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 /* Explicit dark and device preferences remain available in Settings. */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --series-planned: #ff75ca;
-  --series-done: #b699ff;
-  --bg: #12131a;
-  --sidebar: #171820;
-  --topbar: #171820;
-  --surface: #1c1e29;
-  --surface-2: #252731;
-  --surface-3: #303340;
-  --input: #1b1d27;
-  --border: #313440;
-  --border-light: #464a5a;
+  --series-planned: #67d0fc;
+  --series-done: #569aff;
+  --bg: #10151d;
+  --sidebar: #141b25;
+  --topbar: #141b25;
+  --surface: #19222f;
+  --surface-2: #202c3b;
+  --surface-3: #2c384a;
+  --input: #18212e;
+  --border: #2b394b;
+  --border-light: #43526a;
   --text: #f3f4fa;
   --muted: #c0c6d4;
   --subtle: #aab4c7;
-  --accent: #c4b3ff;
-  --accent-strong: #6941c9;
-  --accent-hover: #5937b4;
-  --accent-soft: #32284d;
+  --accent: #84bdff;
+  --accent-strong: #1169d8;
+  --accent-hover: #095ebf;
+  --accent-soft: #16355a;
   --progress-ring: #353644;
-  --hover: #2a2c3b;
-  --gold: #f6d779;
-  --lavender: #d8c4ff;
-  --lavender-soft: #372f48;
+  --hover: #233147;
+  --gold: #87c3ff;
+  --lavender: #90ccff;
+  --lavender-soft: #193852;
   --peach: #ffbdc4;
   --peach-soft: #443036;
-  --yellow: #f6d779;
-  --yellow-soft: #3d3523;
-  --blue-soft: #262338;
-  --chart-active: #b99afa;
+  --yellow: #87c3ff;
+  --yellow-soft: #163353;
+  --blue-soft: #162b44;
+  --chart-active: #529cf6;
   --chart-completed: #72d2b6;
   --gold-strong: #72d2b6;
   --danger: #f5aeb6;
@@ -139,7 +140,7 @@ p {
 h1,
 h2,
 h3 {
-  font-family: "DM Sans", "Inter", sans-serif;
+  font-family: "Inter", sans-serif;
   letter-spacing: -0.025em;
 }
 input,
@@ -223,7 +224,7 @@ label {
 }
 .logo-name {
   font:
-    700 21px/1 "DM Sans",
+    700 21px/1 "Inter",
     sans-serif;
   letter-spacing: -0.055em;
 }

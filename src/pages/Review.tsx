@@ -235,7 +235,6 @@ export default function Review() {
                 onChange={(event) =>
                   setNotes({ ...notes, wins: event.target.value })
                 }
-                placeholder="What are you proud of this week?"
               />
             </label>
             <label>
@@ -246,7 +245,6 @@ export default function Review() {
                 onChange={(event) =>
                   setNotes({ ...notes, blockers: event.target.value })
                 }
-                placeholder="What slowed you down?"
               />
             </label>
             <label>
@@ -257,7 +255,6 @@ export default function Review() {
                 onChange={(event) =>
                   setNotes({ ...notes, lessons: event.target.value })
                 }
-                placeholder="What would you do differently?"
               />
             </label>
             <label>
@@ -268,7 +265,6 @@ export default function Review() {
                 onChange={(event) =>
                   setNotes({ ...notes, priorities: event.target.value })
                 }
-                placeholder="What deserves your attention next?"
               />
             </label>
             <div className="reflection-footer">

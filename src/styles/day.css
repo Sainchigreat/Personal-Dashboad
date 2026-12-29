@@ -101,7 +101,7 @@
 .day-progress-right strong {
   display: block;
   color: var(--text);
-  font: 600 23px "DM Sans";
+  font: 600 23px "Inter";
   text-align: right;
   margin-bottom: 8px;
 }
@@ -312,7 +312,7 @@
   margin: 23px 0 10px;
 }
 .time-total strong {
-  font: 600 23px "DM Sans";
+  font: 600 23px "Inter";
 }
 .time-total span {
   color: var(--muted);
@@ -386,7 +386,7 @@
 }
 .day-quote p {
   color: var(--text);
-  font: 500 13px/1.55 "DM Sans";
+  font: 500 13px/1.55 "Inter";
   margin: 10px 0;
 }
 .day-quote small {

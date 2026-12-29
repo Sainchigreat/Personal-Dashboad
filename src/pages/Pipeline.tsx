@@ -185,7 +185,7 @@ export default function Pipeline() {
                   title={
                     query
                       ? "No prospects found"
-                      : "Your next relationship starts here"
+                      : "No prospects yet"
                   }
                   action={
                     !query && (

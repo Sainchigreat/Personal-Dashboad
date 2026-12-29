@@ -252,12 +252,7 @@ function ProjectView({ entry, tab }: { entry: Entry; tab?: string }) {
       : [
           {
             id: "overview",
-            label:
-              kind === "course"
-                ? "Overview"
-                : kind === "chapter"
-                  ? "Sessions"
-                  : "Overview",
+            label: kind === "chapter" ? "Sessions" : "Overview",
           },
         ]),
     ...(kind === "chapter" ? [{ id: "speakers", label: "Speakers" }] : []),

@@ -1,6 +1,6 @@
 /* Navigation and shared controls */
 .app-shell {
-  --rail: 240px;
+  --rail: 244px;
   --gutter: clamp(22px, 2vw, 34px);
 }
 .sidebar {
@@ -20,7 +20,7 @@
 }
 .workspace-label {
   border-radius: 10px;
-  margin: 4px 0 24px;
+  margin: 5px 0 20px;
   padding: 9px 11px;
   background: var(--surface);
   box-shadow: 0 2px 3px #24190905;
@@ -53,7 +53,7 @@
 .nav-group {
   margin: 0;
 }
-.nav-group:last-child {
+.nav-group:last-child:not(:only-child) {
   margin-top: auto;
 }
 .nav-heading {
@@ -90,8 +90,12 @@
   font-size: 10px;
   padding-left: 8px;
 }
-.profile-button {
-  padding: 13px 7px 0;
+.topbar .profile-button {
+  padding: 0;
+  width: auto;
+  max-width: 202px;
+  gap: 10px;
+  border-radius: 8px;
 }
 .profile-copy small {
   font-size: 11px;
@@ -220,12 +224,12 @@
 .empty-state p,
 .auth-card > p,
 .auth-foot {
-  font-size: 12px;
+  font-size: 13px;
 }
 .form-grid :is(input, select, textarea),
 .settings-form-grid :is(input, select, textarea) {
-  font-size: 13px;
-  border-radius: 9px;
+  font-size: 14px;
+  border-radius: 8px;
 }
 input:is([type="checkbox"], [type="radio"]) {
   width: auto;
@@ -338,15 +342,17 @@ input:is([type="checkbox"], [type="radio"]) {
       .workspace-label > span:nth-child(2),
       .workspace-label > svg,
       .nav-item span,
-      .nav-heading,
-      .profile-copy,
-      .profile-button > svg
+      .nav-heading
     ) {
     display: none;
   }
   .compact-shell
     :is(.sidebar-brand, .workspace-label, .nav-item, .profile-button) {
     justify-content: center;
+  }
+  .compact-shell .workspace-menu {
+    top: 0;
+    left: calc(100% + 12px);
   }
   .compact-shell .preview-label {
     padding-left: 0;
@@ -365,9 +371,7 @@ input:is([type="checkbox"], [type="radio"]) {
   .sidebar-nav {
     gap: 14px;
   }
-  .nav-item {
-    height: 35px;
-  }
+
   .workspace-label {
     margin-bottom: 16px;
   }
@@ -379,9 +383,7 @@ input:is([type="checkbox"], [type="radio"]) {
   .sidebar-nav {
     gap: 10px;
   }
-  .nav-item {
-    height: 33px;
-  }
+
   .nav-heading {
     margin-bottom: 3px;
   }
@@ -399,9 +401,6 @@ input:is([type="checkbox"], [type="radio"]) {
   }
   .top-actions {
     gap: 10px;
-  }
-  .nav-item {
-    font-size: 12px;
   }
 }
 @media (max-width: 800px) {
@@ -536,7 +535,7 @@ input:is([type="checkbox"], [type="radio"]) {
 .form-grid label small,
 .review-intro p,
 .content-overview p {
-  font-size: 11.5px;
+  font-size: 13px;
 }
 .record-main strong,
 .record-meta strong,
@@ -600,9 +599,6 @@ input:is([type="checkbox"], [type="radio"]) {
   background: var(--accent);
 }
 @media (max-height: 756px) and (min-width: 801px) {
-  .nav-item {
-    height: 31px;
-  }
   .sidebar-nav {
     gap: 9px;
   }
@@ -650,20 +646,28 @@ input:is([type="checkbox"], [type="radio"]) {
   letter-spacing: -0.045em;
 }
 .logo-name > span {
-  font: 500 11px "DM Sans";
+  font: 600 11px "Inter";
   color: var(--muted);
 }
 .nav-item {
-  color: var(--muted);
+  color: var(--text);
+  font-size: 14px;
   font-weight: 500;
   border-radius: 8px;
+  min-height: 40px;
 }
 .nav-heading {
   font-weight: 600;
 }
 .nav-item.active {
-  color: var(--accent);
-  background: var(--accent-soft);
+  color: white;
+  background: var(--accent-strong);
+  box-shadow:
+    inset 0 1px 0 #ffffff22,
+    0 1px 2px #0f52ac1f;
+}
+.nav-item.active svg {
+  color: inherit;
 }
 .command-heading {
   color: var(--text);
@@ -672,8 +676,8 @@ input:is([type="checkbox"], [type="radio"]) {
 }
 .command-heading h1 {
   color: var(--text);
-  font-size: 26px;
-  line-height: 1.2;
+  font-size: 25px;
+  line-height: 1.25;
   font-weight: 600;
   letter-spacing: -0.035em;
 }
@@ -710,15 +714,14 @@ input:is([type="checkbox"], [type="radio"]) {
 .day-progress-card,
 .team-panel {
   border: 1px solid var(--border);
-  border-radius: 11px;
+  border-radius: var(--card-radius);
   background: var(--surface);
-  box-shadow:
-    0 1px 3px rgba(16, 24, 40, 0.045),
-    0 1px 1px rgba(16, 24, 40, 0.015);
+  box-shadow: var(--card-shadow);
 }
 .button,
 .quick-add.button.primary {
-  border-radius: 7px;
+  border-radius: 8px;
+  font-size: 14px;
   font-weight: 500;
 }
 .button:not(.primary):not(.danger):not(.ghost) {
@@ -770,13 +773,13 @@ input:is([type="checkbox"], [type="radio"]) {
 .section-heading p,
 .studio-summary p,
 .dialog-form label {
-  font-size: 13px;
+  font-size: 14px;
 }
 .metric-card .metric-label {
   font-weight: 500;
 }
 .metric-card .metric-value {
-  font-size: 26px;
+  font-size: 30px;
   font-weight: 600;
 }
 .record-main strong,
@@ -853,9 +856,7 @@ input:is([type="checkbox"], [type="radio"]) {
   .command-heading time {
     font-size: 12px;
   }
-  .nav-item {
-    font-size: 13px;
-  }
+
   .topbar {
     gap: 7px;
   }
@@ -1031,12 +1032,264 @@ input:is([type="checkbox"], [type="radio"]) {
 }
 @media (max-width: 605px) {
   .module-bar .search-trigger {
-    width: min(45vw, 210px);
+    width: min(40vw, 210px);
   }
   .dashboard-title button.button {
     font-size: 12px;
   }
   .task-title .button.primary {
     padding-inline: 8px;
+  }
+}
+
+.sidebar-brand {
+  min-height: 76px;
+}
+.sidebar-nav {
+  gap: 15px;
+  padding-bottom: 4px;
+}
+.sidebar-nav .nav-group + .nav-group:not(:last-child) {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.nav-group {
+  display: grid;
+  gap: 3px;
+}
+.sidebar .workspace-menu {
+  z-index: 50;
+}
+.workspace-menu button {
+  align-items: center;
+  padding: 11px;
+}
+.workspace-menu button strong,
+.workspace-label strong {
+  font-weight: 500;
+}
+.profile-button .avatar {
+  flex: none;
+}
+.profile-button:hover .profile-copy {
+  color: var(--accent);
+}
+.profile-copy strong {
+  font-weight: 600;
+}
+.profile-button .profile-copy {
+  max-width: 155px;
+}
+.topbar .search-trigger {
+  font-size: 14px;
+  height: 38px;
+  text-align: left;
+}
+.topbar .search-trigger kbd {
+  font-size: 11px;
+}
+.top-actions {
+  min-width: 0;
+}
+.top-actions > .popover-anchor > .icon-button {
+  border: 1px solid var(--border);
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: var(--text);
+}
+.topbar .profile-button {
+  margin-left: 2px;
+}
+.button.primary {
+  box-shadow:
+    0 1px 2px #0b58b51a,
+    inset 0 1px 0 #ffffff26;
+}
+.button.secondary {
+  box-shadow: 0 1px 1px #14243905;
+}
+.page-heading {
+  align-items: center;
+}
+.page-heading h1 {
+  margin: 0;
+}
+.tabs button {
+  font-weight: 500;
+  font-size: 14px;
+}
+.tabs button span {
+  font-size: 12px;
+}
+.metric-card .metric-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.metric-card {
+  min-height: 116px;
+  justify-content: space-between;
+  padding: 18px 20px;
+}
+.metric-card .metric-top {
+  gap: 10px;
+}
+.metric-card .metric-value {
+  margin-top: 10px;
+}
+.metric-card .metric-detail {
+  font-size: 13px;
+}
+.metric-card .metric-label {
+  white-space: normal;
+}
+.empty-state h3,
+.empty-state strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.project-body .speaker-toolbar select {
+  width: auto;
+  max-width: 100%;
+  font-size: 14px;
+}
+.project-body .speaker-toolbar {
+  justify-content: space-between;
+}
+.speaker-detail .goal-edit label,
+.speaker-detail .goal-edit input,
+.speaker-detail .goal-edit select {
+  font-size: 14px;
+}
+.speaker-row .speaker-status,
+.speaker-followup small {
+  font-size: 12px;
+}
+.work .project-body .speaker-add {
+  margin-left: auto;
+}
+.record-main small,
+.side-records small,
+.row-action,
+.task-panel-footer button {
+  font-size: 13px;
+}
+.project-body .record-panel-top .tabs {
+  flex-wrap: wrap;
+}
+.project-body .record-panel-top .tabs button {
+  font-size: 13px;
+}
+.project-body .page-actions {
+  flex-wrap: wrap;
+}
+.project-body .page-heading h1 {
+  overflow-wrap: anywhere;
+}
+.project-body .page-heading {
+  flex-wrap: wrap;
+}
+.speaker-list .speaker-row strong {
+  font-size: 14px;
+}
+.speaker-detail .goal-card-head strong {
+  font-size: 17px;
+}
+.speaker-list .speaker-row.active {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+.goal-create input {
+  font-size: 14px;
+}
+@media (max-width: 1180px) {
+  .topbar .profile-copy {
+    display: none;
+  }
+  .profile-button .avatar {
+    height: 34px;
+    width: 34px;
+  }
+  .topbar .profile-button {
+    margin-left: 5px;
+  }
+}
+@media (max-width: 800px) {
+  .sidebar-brand {
+    min-height: 68px;
+  }
+  .page-heading {
+    align-items: flex-start;
+  }
+  .top-actions > .popover-anchor > .icon-button {
+    border: 0;
+    width: 32px;
+    height: 32px;
+  }
+  .topbar .search-trigger {
+    font-size: 13px;
+  }
+  .metric-card {
+    padding: 14px;
+  }
+  .metric-card .metric-value {
+    font-size: 24px;
+  }
+  .metric-card .metric-label {
+    font-size: 13px;
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+  .project-body .page-actions {
+    width: auto;
+  }
+  .team-page .page-actions {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 600px) {
+  .metric-card .metric-label {
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .topbar:not(.module-bar) .profile-button {
+    display: none;
+  }
+  .profile-button .avatar {
+    height: 32px;
+    width: 32px;
+  }
+  .module-bar .search-trigger {
+    flex: 1;
+    min-width: 0;
+    max-width: 230px;
+    padding: 0 9px;
+  }
+  .topbar .search-trigger kbd {
+    display: none;
+  }
+  .metric-card {
+    min-height: 106px;
+  }
+  .metric-card .metric-top {
+    gap: 6px;
+  }
+  .metric-card .metric-icon {
+    width: 25px;
+    height: 25px;
+  }
+  .project-body .speaker-toolbar select {
+    width: 100%;
+  }
+  .project-body .record-panel-top .tabs button {
+    padding: 7px 9px;
+  }
+  .project-body .record-panel-top .tabs {
+    width: 100%;
+  }
+  .button {
+    font-size: 13px;
   }
 }

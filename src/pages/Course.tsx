@@ -50,9 +50,19 @@ export default function Course() {
   return (
     <div className="page-wrap">
       <PageHeader
-        title={projectId ? "Course" : "Course Growth"}
+        title={primaryProduct?.name || (projectId ? "Course" : "Course Growth")}
         actions={
           <>
+            <Button
+              onClick={() =>
+                openForm(
+                  "product",
+                  primaryProduct ? asRecord(primaryProduct) : undefined,
+                )
+              }
+            >
+              {primaryProduct ? "Manage product" : "Add product"}
+            </Button>
             <Button icon={Plus} onClick={() => openForm("lead")}>
               Add enquiry
             </Button>
@@ -66,19 +76,6 @@ export default function Course() {
           </>
         }
       />
-      <div className="plan-head">
-        <h2>{primaryProduct?.name}</h2>
-        <Button
-          onClick={() =>
-            openForm(
-              "product",
-              primaryProduct ? asRecord(primaryProduct) : undefined,
-            )
-          }
-        >
-          {primaryProduct ? "Manage product" : "Add product"}
-        </Button>
-      </div>
       <div className="metrics-grid module-metrics">
         <MetricCard
           icon={CircleDollarSign}
