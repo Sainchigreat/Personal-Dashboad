@@ -3,12 +3,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   Brush,
-  CheckCircle2,
   Clapperboard,
-  Layers3,
-  Link2,
   Plus,
-  Sparkles,
   Target,
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
@@ -38,7 +34,8 @@ const stages = [
   "Completed",
 ];
 export default function Studio() {
-  const { data, cycle, today, openForm, update, toast, setPage } = useApp();
+  const { data, projectId, cycle, today, openForm, update, toast, setPage } =
+    useApp();
   const [tab, setTab] = useState("active");
   const metrics = cycleMetrics(data, cycle, today);
   const active = data.projects.filter((item) => item.stage !== "Completed");
@@ -58,9 +55,7 @@ export default function Studio() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="WORKSTREAMS"
-        title="Creative Studio"
-        description="Track briefs, deadlines, and design work from concept to delivery."
+        title={projectId ? "Production" : "Creative Studio"}
         actions={
           <Button
             variant="primary"
@@ -71,36 +66,37 @@ export default function Studio() {
           </Button>
         }
       />
-      <div className="studio-summary">
-        <div className="studio-summary-icon">
-          <Clapperboard size={21} />
+      {!projectId && (
+        <div className="studio-summary">
+          <div className="studio-summary-icon">
+            <Clapperboard size={21} />
+          </div>
+          <div>
+            <span className="overline">THIS WEEK’S CREATIVE OUTPUT</span>
+            <h2>
+              {metrics.projectsDone} of {cycle.projects_target} projects
+              completed
+            </h2>
+          </div>
+          <div className="studio-summary-progress">
+            <span>
+              {percentage(metrics.projectsDone, cycle.projects_target)}%
+            </span>
+            <Progress
+              value={percentage(metrics.projectsDone, cycle.projects_target)}
+              color="highlight"
+            />
+          </div>
+          <button onClick={() => openForm("cycle", asRecord(cycle))}>
+            Edit target <ArrowUpRight size={14} />
+          </button>
         </div>
-        <div>
-          <span className="overline">THIS WEEK’S CREATIVE OUTPUT</span>
-          <h2>
-            {metrics.projectsDone} of {cycle.projects_target} projects completed
-          </h2>
-          <p>Finished work, not just work in progress.</p>
-        </div>
-        <div className="studio-summary-progress">
-          <span>
-            {percentage(metrics.projectsDone, cycle.projects_target)}%
-          </span>
-          <Progress
-            value={percentage(metrics.projectsDone, cycle.projects_target)}
-            color="highlight"
-          />
-        </div>
-        <button onClick={() => openForm("cycle", asRecord(cycle))}>
-          Edit target <ArrowUpRight size={14} />
-        </button>
-      </div>
+      )}
       <div className="module-layout studio-layout">
         <section className="studio-projects">
           <div className="studio-list-header">
             <div>
               <h2>Your projects</h2>
-              <p>Good ideas deserve a clear path to completion.</p>
             </div>
             <Tabs
               selected={tab}
@@ -154,11 +150,7 @@ export default function Studio() {
                           {project.priority}
                         </Pill>
                       </div>
-                      <p>
-                        {project.objective ||
-                          project.brief ||
-                          "Add a brief and define what this project will become."}
-                      </p>
+                      <p>{project.objective || project.brief || ""}</p>
                       <label className="stage-select">
                         <span>PRODUCTION STAGE</span>
                         <select
@@ -201,13 +193,8 @@ export default function Studio() {
                 icon={Clapperboard}
                 title={
                   tab === "active"
-                    ? "Your next idea starts here"
+                    ? "No active projects"
                     : "No completed projects yet"
-                }
-                text={
-                  tab === "active"
-                    ? "Create a project and move it from brief to final output."
-                    : "Completed projects stay here as a record of your work."
                 }
                 action={
                   tab === "active" && (
@@ -216,7 +203,7 @@ export default function Studio() {
                       icon={Plus}
                       onClick={() => openForm("project")}
                     >
-                      Create your first project
+                      New project
                     </Button>
                   )
                 }
@@ -226,38 +213,6 @@ export default function Studio() {
         </section>
         <aside className="module-aside">
           <section className="panel side-panel">
-            <div className="side-panel-icon highlight">
-              <Layers3 size={18} />
-            </div>
-            <span className="overline">ONE PROJECT, MANY IDEAS</span>
-            <h2>Let the work work harder.</h2>
-            <p>
-              A single project can become content, portfolio proof, or a useful
-              lesson for your audience.
-            </p>
-            <div className="extraction-list">
-              <div>
-                <span>01</span>
-                <p>
-                  <strong>The brief</strong>
-                  <small>Share the problem and context.</small>
-                </p>
-              </div>
-              <div>
-                <span>02</span>
-                <p>
-                  <strong>The process</strong>
-                  <small>Show the thinking and decisions.</small>
-                </p>
-              </div>
-              <div>
-                <span>03</span>
-                <p>
-                  <strong>The result</strong>
-                  <small>Reflect on the outcome and lesson.</small>
-                </p>
-              </div>
-            </div>
             <Button className="wide" onClick={() => setPage("brand")}>
               Open content library <ArrowRight size={14} />
             </Button>

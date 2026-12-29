@@ -18,6 +18,7 @@ type Field = {
     | "time"
     | "number"
     | "select"
+    | "weekdays"
     | "checkbox"
     | "url";
   options?: Option[];
@@ -31,7 +32,6 @@ type Field = {
 type Definition = {
   title: string;
   editTitle?: string;
-  description: string;
   resource?: Resource;
   fields: Field[];
   initial: Record<string, unknown>;
@@ -96,6 +96,67 @@ const pillars = [
   "Course Growth",
 ];
 
+const cycleFields: Field[] = [
+  {
+    name: "objective",
+    label: "Primary objective",
+    type: "textarea",
+    full: true,
+  },
+  {
+    name: "objectives",
+    label: "Monthly objectives",
+    type: "textarea",
+    full: true,
+    placeholder: "One objective per line",
+  },
+  {
+    name: "sales_target",
+    label: "Paid sales target",
+    type: "number",
+    min: 0,
+  },
+  {
+    name: "revenue_target",
+    label: "Revenue target (₦)",
+    type: "number",
+    min: 0,
+  },
+  {
+    name: "outreach_target",
+    label: "Daily outreach target",
+    type: "number",
+    min: 0,
+  },
+  {
+    name: "projects_target",
+    label: "Weekly creative target",
+    type: "number",
+    min: 0,
+  },
+  {
+    name: "chapter_content_target",
+    label: "Weekly Next Chapter content target",
+    type: "number",
+    min: 0,
+  },
+  {
+    name: "course_days",
+    label: "Course publishing days",
+    type: "weekdays",
+    full: true,
+  },
+  {
+    name: "session_day",
+    label: "Next Chapter session day",
+    type: "select",
+    options: weekdayNames.map((day, index) => ({
+      value: String(index),
+      label: day,
+    })),
+  },
+];
+
 export function getFormDefinition({
   data,
   cycle,
@@ -146,13 +207,14 @@ export function getFormDefinition({
   const defaultDate = cycleDefaultDate(cycle.month, today);
   const definitions: Record<FormName, Definition> = {
     task: {
-      title: "Add a task",
+      title: "New task",
+      submit: record ? "Save" : "Add task",
       editTitle: "Edit task",
-      description: "Give the important work a place in your day.",
       resource: "tasks",
       initial: {
         title: "",
         description: "",
+        weekly_goal_id: "",
         category: "Personal",
         priority: "medium",
         status: "todo",
@@ -168,7 +230,7 @@ export function getFormDefinition({
         {
           name: "title",
           label: "Task name",
-          placeholder: "What needs your attention?",
+
           required: true,
           full: true,
         },
@@ -176,7 +238,7 @@ export function getFormDefinition({
           name: "description",
           label: "Description",
           type: "textarea",
-          placeholder: "Add a little context…",
+
           full: true,
         },
         {
@@ -197,12 +259,24 @@ export function getFormDefinition({
           type: "select",
           options: taskStatuses,
         },
-        { name: "due_date", label: "Planned date", type: "date" },
+        { name: "due_date", label: "Date", type: "date" },
+        {
+          name: "weekly_goal_id",
+          label: "Weekly goal",
+          type: "select",
+          full: true,
+          options: [
+            empty,
+            ...data.weekly_goals.map((g) => ({
+              value: g.id,
+              label: g.outcome,
+            })),
+          ],
+        },
         {
           name: "scheduled_time",
-          label: "Timebox start",
+          label: "Time",
           type: "time",
-          help: "Optional; no time is assigned automatically.",
         },
         {
           name: "estimated_minutes",
@@ -230,7 +304,6 @@ export function getFormDefinition({
     sale: {
       title: "Log a sale",
       editTitle: "Edit sale",
-      description: "Only confirmed paid transactions count toward revenue.",
       resource: "sales",
       initial: {
         cycle_id: cycle.id,
@@ -287,8 +360,6 @@ export function getFormDefinition({
     },
     lead: {
       title: "Add an enquiry",
-      description:
-        "Keep the conversation thoughtful and follow up at the right time.",
       resource: "leads",
       initial: {
         cycle_id: cycle.id,
@@ -335,7 +406,6 @@ export function getFormDefinition({
     },
     campaign: {
       title: "Add a campaign",
-      description: "Plan your promotion and record what actually happened.",
       resource: "campaigns",
       initial: {
         cycle_id: cycle.id,
@@ -371,8 +441,6 @@ export function getFormDefinition({
     },
     promotion: {
       title: "Log a promotion",
-      description:
-        "Record a promotion you actually shared. Nothing is sent from Momentum OS.",
       resource: "promotions",
       initial: {
         cycle_id: today.startsWith(cycle.month) ? cycle.id : "",
@@ -404,7 +472,6 @@ export function getFormDefinition({
     },
     prospect: {
       title: "Add a prospect",
-      description: "Research and outreach are tracked separately.",
       resource: "prospects",
       initial: {
         company: "",
@@ -451,7 +518,6 @@ export function getFormDefinition({
           name: "researched_at",
           label: "Date researched",
           type: "date",
-          help: "Leave blank until research is complete.",
         },
         { name: "follow_up_date", label: "Follow-up date", type: "date" },
         {
@@ -471,8 +537,6 @@ export function getFormDefinition({
     },
     interaction: {
       title: "Log an interaction",
-      description:
-        "Outreach and sent follow-ups count as outreach; research does not.",
       resource: "interactions",
       initial: {
         prospect_id: "",
@@ -522,7 +586,6 @@ export function getFormDefinition({
     },
     job: {
       title: "Add a job opportunity",
-      description: "A separate space for applications and follow-ups.",
       resource: "jobs",
       initial: {
         company: "",
@@ -561,7 +624,6 @@ export function getFormDefinition({
     },
     project: {
       title: "Create a project",
-      description: "Turn a creative brief into a useful body of work.",
       resource: "projects",
       initial: {
         cycle_id: cycle.id,
@@ -633,8 +695,7 @@ export function getFormDefinition({
     },
     session: {
       title: "Plan a session",
-      description:
-        "A checklist and linked planning tasks will be created for this session.",
+      submit: record ? "Save" : "Add session",
       resource: "chapter_sessions",
       initial: {
         cycle_id: cycle.id,
@@ -709,8 +770,6 @@ export function getFormDefinition({
     content: {
       title: "Add a content idea",
       editTitle: "Edit content",
-      description:
-        "Plan it here; publishing always happens under your control.",
       resource: "content_items",
       initial: {
         cycle_id: cycle.id,
@@ -808,13 +867,12 @@ export function getFormDefinition({
           label: "I have reviewed and approved this content",
           type: "checkbox",
           full: true,
-          help: "Required before marking AI-assisted or session content as published.",
+          help: "Required to publish AI-assisted or session content.",
         },
       ],
     },
     product: {
       title: "Add a product",
-      description: "Products persist independently of your monthly cycles.",
       resource: "products",
       initial: { name: "", price: 0, description: "", active: 1 },
       fields: [
@@ -842,75 +900,15 @@ export function getFormDefinition({
     },
     cycle: {
       title: "Edit operating cycle",
-      description:
-        "Targets and rhythms are specific to this month; history is preserved.",
       resource: "cycles",
       initial: { ...cycle },
       fields: [
         { name: "theme", label: "Monthly theme", full: true },
-        {
-          name: "objective",
-          label: "Primary objective",
-          type: "textarea",
-          full: true,
-        },
-        {
-          name: "objectives",
-          label: "Monthly objectives",
-          type: "textarea",
-          full: true,
-          help: "One objective per line.",
-        },
-        {
-          name: "sales_target",
-          label: "Paid sales target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "revenue_target",
-          label: "Revenue target (₦)",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "outreach_target",
-          label: "Daily outreach target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "projects_target",
-          label: "Weekly creative target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "chapter_content_target",
-          label: "Weekly Next Chapter content target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "course_days",
-          label: "Course publishing days",
-          placeholder: "2,3,5",
-          help: "Use numbers separated by commas: Sunday 0 through Saturday 6.",
-        },
-        {
-          name: "session_day",
-          label: "Next Chapter session day",
-          type: "select",
-          options: weekdayNames.map((day, index) => ({
-            value: String(index),
-            label: day,
-          })),
-        },
+        ...cycleFields,
       ],
     },
     rollover: {
       title: "Start a new cycle",
-      description: "Your history stays intact. Choose what to carry forward.",
       initial: {
         month: nextMonth(cycle.month),
         theme: "",
@@ -938,69 +936,13 @@ export function getFormDefinition({
           label: "Monthly theme",
           placeholder: "What will guide this month?",
         },
-        {
-          name: "objective",
-          label: "Primary objective",
-          type: "textarea",
-          full: true,
-        },
-        {
-          name: "objectives",
-          label: "Monthly objectives",
-          type: "textarea",
-          full: true,
-          help: "One objective per line.",
-        },
-        {
-          name: "sales_target",
-          label: "Paid sales target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "revenue_target",
-          label: "Revenue target (₦)",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "outreach_target",
-          label: "Daily outreach target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "projects_target",
-          label: "Weekly creative target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "chapter_content_target",
-          label: "Weekly Next Chapter content target",
-          type: "number",
-          min: 0,
-        },
-        {
-          name: "course_days",
-          label: "Course publishing days",
-          help: "Sunday 0 through Saturday 6, comma-separated.",
-        },
-        {
-          name: "session_day",
-          label: "Next Chapter session day",
-          type: "select",
-          options: weekdayNames.map((day, index) => ({
-            value: String(index),
-            label: day,
-          })),
-        },
+        ...cycleFields,
         {
           name: "carry_tasks",
           label: `Carry unfinished tasks from ${displayMonth(cycle.month)}`,
           type: "checkbox",
           full: true,
-          help: "Creates linked copies and marks the original tasks as carried. Projects, prospects, and content remain available.",
+          help: "Copies unfinished tasks and marks the originals as carried.",
         },
       ],
     },

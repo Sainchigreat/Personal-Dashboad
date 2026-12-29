@@ -7,13 +7,11 @@ import {
   MessageCircle,
   Megaphone,
   Plus,
-  ShoppingBag,
   Target,
   TrendingUp,
-  UsersRound,
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
-import { displayDate, displayMonth } from "../lib/date";
+import { displayDate } from "../lib/date";
 import { currency, cycleMetrics, percentage } from "../lib/metrics";
 import {
   Button,
@@ -28,7 +26,7 @@ import {
 } from "../components/UI";
 
 export default function Course() {
-  const { data, cycle, today, openForm, setPage } = useApp();
+  const { data, projectId, cycle, today, openForm } = useApp();
   const [tab, setTab] = useState("sales");
   const metrics = cycleMetrics(data, cycle, today);
   const sales = data.sales
@@ -52,9 +50,7 @@ export default function Course() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="WORKSTREAMS"
-        title="Course Growth"
-        description="Track course sales, enquiries, promotions, and campaigns."
+        title={projectId ? "Course" : "Course Growth"}
         actions={
           <>
             <Button icon={Plus} onClick={() => openForm("lead")}>
@@ -70,35 +66,18 @@ export default function Course() {
           </>
         }
       />
-      <div className="module-banner course-banner">
-        <div>
-          <div className="banner-kicker">
-            <span /> YOUR OFFER · {displayMonth(cycle.month).toUpperCase()}
-          </div>
-          <h2>{primaryProduct?.name || "Your product"}</h2>
-          <p>
-            {primaryProduct
-              ? `${currency(primaryProduct.price)} per sale · ${cycle.sales_target} paid sales target`
-              : "Add a product to start tracking sales."}
-          </p>
-          <button
-            onClick={() =>
-              primaryProduct
-                ? openForm("product", asRecord(primaryProduct))
-                : openForm("product")
-            }
-          >
-            {primaryProduct ? "Manage product" : "Add product"}{" "}
-            <ArrowRight size={14} />
-          </button>
-        </div>
-        <div className="banner-art">
-          <div className="banner-art-ring ring-a" />
-          <div className="banner-art-ring ring-b" />
-          <span>
-            <ShoppingBag size={27} />
-          </span>
-        </div>
+      <div className="plan-head">
+        <h2>{primaryProduct?.name}</h2>
+        <Button
+          onClick={() =>
+            openForm(
+              "product",
+              primaryProduct ? asRecord(primaryProduct) : undefined,
+            )
+          }
+        >
+          {primaryProduct ? "Manage product" : "Add product"}
+        </Button>
       </div>
       <div className="metrics-grid module-metrics">
         <MetricCard
@@ -107,26 +86,33 @@ export default function Course() {
           value={
             <>
               {metrics.sales}
-              <span> / {cycle.sales_target}</span>
+              {!projectId && cycle.sales_target > 0 && (
+                <span> / {cycle.sales_target}</span>
+              )}
             </>
           }
-          detail={`${metrics.salesRemaining} more to reach your target`}
-          progress={percentage(metrics.sales, cycle.sales_target)}
+          progress={
+            !projectId && cycle.sales_target
+              ? percentage(metrics.sales, cycle.sales_target)
+              : undefined
+          }
           iconTone="accent"
         />
         <MetricCard
           icon={TrendingUp}
           label="Realised revenue"
           value={currency(metrics.revenue)}
-          detail={`${currency(metrics.revenueRemaining)} remaining`}
-          progress={percentage(metrics.revenue, cycle.revenue_target)}
+          progress={
+            !projectId && cycle.revenue_target
+              ? percentage(metrics.revenue, cycle.revenue_target)
+              : undefined
+          }
           iconTone="gold"
         />
         <MetricCard
           icon={MessageCircle}
           label="Enquiries"
           value={leads.length}
-          detail="Recorded this cycle"
           iconTone="secondary"
         />
         <MetricCard
@@ -137,17 +123,14 @@ export default function Course() {
               ? `${Math.round((converted / leads.length) * 100)}%`
               : "—"
           }
-          detail={`${converted} converted enquiries`}
+
           iconTone="highlight"
         />
       </div>
       <div className="module-layout">
         <section className="panel record-panel">
           <div className="record-panel-top">
-            <SectionHeading
-              title="Growth activity"
-              sub={`Records for ${displayMonth(cycle.month)}.`}
-            />
+            <SectionHeading title="Growth activity" />
             <Tabs
               selected={tab}
               onChange={setTab}
@@ -199,7 +182,6 @@ export default function Course() {
               <EmptyState
                 icon={CircleDollarSign}
                 title="No sales recorded yet"
-                text="Log a payment when it comes in. Pending and refunded records won’t count as paid sales."
                 action={
                   <Button
                     variant="ghost"
@@ -240,7 +222,6 @@ export default function Course() {
               <EmptyState
                 icon={MessageCircle}
                 title="No enquiries yet"
-                text="Add interested people and keep track of the next conversation."
                 action={
                   <Button
                     variant="ghost"
@@ -279,7 +260,6 @@ export default function Course() {
               <EmptyState
                 icon={Megaphone}
                 title="Make room for a campaign"
-                text="Keep your course promotions and their results in one place."
                 action={
                   <Button
                     variant="ghost"
@@ -320,7 +300,6 @@ export default function Course() {
               <EmptyState
                 icon={Megaphone}
                 title="No promotions logged"
-                text="Record the promotions you actually shared. Nothing is sent automatically."
                 action={
                   <Button
                     variant="ghost"
@@ -335,12 +314,7 @@ export default function Course() {
         </section>
         <aside className="module-aside">
           <section className="panel side-panel">
-            <div className="side-panel-icon gold">
-              <MessageCircle size={18} />
-            </div>
-            <span className="overline">DAILY RHYTHM</span>
             <h2>WhatsApp promotion</h2>
-            <p>A small, useful share can start a conversation.</p>
             <div className="rhythm-status">
               <span className={`rhythm-dot ${promotedToday ? "done" : ""}`} />
               <span>
@@ -364,39 +338,41 @@ export default function Course() {
               {promotedToday ? "Log another promotion" : "Log a promotion"}
             </Button>
           </section>
-          <section className="panel side-panel compact-side">
-            <SectionHeading
-              title="The monthly target"
-              action={<Target size={17} className="muted-icon" />}
-            />
-            <div className="side-target">
-              <span>Paid sales</span>
-              <strong>
-                {metrics.sales} / {cycle.sales_target}
-              </strong>
-            </div>
-            <Progress value={percentage(metrics.sales, cycle.sales_target)} />
-            <div className="side-target">
-              <span>Revenue</span>
-              <strong>
-                {currency(metrics.revenue)} / {currency(cycle.revenue_target)}
-              </strong>
-            </div>
-            <Progress
-              value={percentage(metrics.revenue, cycle.revenue_target)}
-              color="gold"
-            />
-            <button
-              className="side-link"
-              onClick={() => openForm("cycle", asRecord(cycle))}
-            >
-              Edit cycle targets <ArrowRight size={14} />
-            </button>
-          </section>
+          {!projectId && (
+            <section className="panel side-panel compact-side">
+              <SectionHeading
+                title="The monthly target"
+                action={<Target size={17} className="muted-icon" />}
+              />
+              <div className="side-target">
+                <span>Paid sales</span>
+                <strong>
+                  {metrics.sales} / {cycle.sales_target}
+                </strong>
+              </div>
+              <Progress value={percentage(metrics.sales, cycle.sales_target)} />
+              <div className="side-target">
+                <span>Revenue</span>
+                <strong>
+                  {currency(metrics.revenue)} / {currency(cycle.revenue_target)}
+                </strong>
+              </div>
+              <Progress
+                value={percentage(metrics.revenue, cycle.revenue_target)}
+                color="gold"
+              />
+              <button
+                className="side-link"
+                onClick={() => openForm("cycle", asRecord(cycle))}
+              >
+                Edit cycle targets <ArrowRight size={14} />
+              </button>
+            </section>
+          )}
           <section className="side-note">
             <CalendarClock size={17} />
             <span>
-              <strong>Thoughtful follow-ups</strong>
+              <strong>Follow-ups</strong>
               <small>
                 {
                   leads.filter(

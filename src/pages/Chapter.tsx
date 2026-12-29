@@ -7,11 +7,9 @@ import {
   ExternalLink,
   FileText,
   Link2,
-  ListChecks,
   Mic2,
   Plus,
   Radio,
-  Sparkles,
   UsersRound,
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
@@ -27,7 +25,6 @@ import {
   Button,
   Checkbox,
   EmptyState,
-  PageHeader,
   Pill,
   Progress,
   SectionHeading,
@@ -35,7 +32,8 @@ import {
 } from "../components/UI";
 
 export default function Chapter() {
-  const { data, cycle, today, openForm, update, toast, setPage } = useApp();
+  const { data, projectId, cycle, today, openForm, update, toast, setPage } =
+    useApp();
   const sessions = data.chapter_sessions
     .slice()
     .sort((a, b) => a.session_date.localeCompare(b.session_date));
@@ -73,109 +71,75 @@ export default function Chapter() {
       );
     }
   }
+  if (!sessions.length)
+    return (
+      <section className="panel empty-project">
+        <EmptyState
+          icon={Radio}
+          title="No sessions yet"
+          action={
+            <Button
+              variant="primary"
+              icon={Plus}
+              onClick={() => openForm("session")}
+            >
+              Plan a session
+            </Button>
+          }
+        />
+      </section>
+    );
   return (
     <div className="page-wrap">
-      <PageHeader
-        eyebrow="WORKSTREAMS"
-        title="Next Chapter"
-        description="Plan sessions, prepare guests, and track follow-up content."
-        actions={
-          <Button
-            variant="primary"
-            icon={Plus}
-            onClick={() => openForm("session")}
-          >
-            Plan a session
-          </Button>
-        }
-      />
-      <div className="module-banner chapter-banner">
-        <div>
-          <div className="banner-kicker">
-            <span /> A PLATFORM FOR WHAT’S NEXT
+      {!projectId && (
+        <div className="chapter-stats">
+          <div>
+            <span className="chapter-stat-icon accent">
+              <CalendarDays size={17} />
+            </span>
+            <span>
+              <small>YOUR SESSION RHYTHM</small>
+              <strong>Every {weekdayNames[cycle.session_day]}</strong>
+            </span>
           </div>
-          <h2>
-            Better conversations.
-            <br />
-            <span>Bigger possibilities.</span>
-          </h2>
-          <p>
-            Exploring how technology, business, and new ideas are reshaping
-            creative work.
-          </p>
+          <div>
+            <span className="chapter-stat-icon secondary">
+              <Mic2 size={17} />
+            </span>
+            <span>
+              <small>PLANNED SESSIONS</small>
+              <strong>
+                {
+                  sessions.filter(
+                    (item) => !["Completed", "Archived"].includes(item.status),
+                  ).length
+                }{" "}
+                upcoming / in progress
+              </strong>
+            </span>
+          </div>
+          <div>
+            <span className="chapter-stat-icon gold">
+              <FileText size={17} />
+            </span>
+            <span>
+              <small>CONTENT THIS WEEK</small>
+              <strong>
+                {chapterPublished} / {cycle.chapter_content_target} published
+              </strong>
+            </span>
+          </div>
+          <button onClick={() => openForm("cycle", asRecord(cycle))}>
+            Edit cadence <ArrowUpRight size={14} />
+          </button>
         </div>
-        <div className="audio-art">
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-      </div>
-      <div className="chapter-stats">
-        <div>
-          <span className="chapter-stat-icon accent">
-            <CalendarDays size={17} />
-          </span>
-          <span>
-            <small>YOUR SESSION RHYTHM</small>
-            <strong>Every {weekdayNames[cycle.session_day]}</strong>
-          </span>
-        </div>
-        <div>
-          <span className="chapter-stat-icon secondary">
-            <Mic2 size={17} />
-          </span>
-          <span>
-            <small>PLANNED SESSIONS</small>
-            <strong>
-              {
-                sessions.filter(
-                  (item) => !["Completed", "Archived"].includes(item.status),
-                ).length
-              }{" "}
-              upcoming / in progress
-            </strong>
-          </span>
-        </div>
-        <div>
-          <span className="chapter-stat-icon gold">
-            <FileText size={17} />
-          </span>
-          <span>
-            <small>CONTENT THIS WEEK</small>
-            <strong>
-              {chapterPublished} / {cycle.chapter_content_target} published
-            </strong>
-          </span>
-        </div>
-        <button onClick={() => openForm("cycle", asRecord(cycle))}>
-          Edit cadence <ArrowUpRight size={14} />
-        </button>
-      </div>
+      )}
       <div className="chapter-layout">
         <div className="chapter-main">
           <section className="panel session-panel">
             <div className="session-panel-head">
               <SectionHeading
                 title="Sessions"
-                sub="Plan the conversation, then make it happen."
                 action={
                   <button
                     className="plain-action"
@@ -186,7 +150,7 @@ export default function Chapter() {
                 }
               />
             </div>
-            {sessions.length ? (
+            {
               <div className="session-tabs">
                 {sessions.map((item) => (
                   <button
@@ -212,22 +176,7 @@ export default function Chapter() {
                   </button>
                 ))}
               </div>
-            ) : (
-              <EmptyState
-                icon={Radio}
-                title="Start the next conversation"
-                text="Plan a session and get an editable preparation checklist and linked tasks."
-                action={
-                  <Button
-                    variant="ghost"
-                    icon={Plus}
-                    onClick={() => openForm("session")}
-                  >
-                    Plan your first session
-                  </Button>
-                }
-              />
-            )}
+            }
           </section>
           {session && (
             <>
@@ -289,7 +238,6 @@ export default function Chapter() {
               <section className="panel checklist-panel">
                 <SectionHeading
                   title="Session checklist"
-                  sub="A flexible path from planning to post-session."
                   action={
                     <Pill tone="accent">
                       {completed} / {checklist.length}
@@ -317,29 +265,7 @@ export default function Chapter() {
         </div>
         <aside className="module-aside">
           <section className="panel side-panel">
-            <div className="side-panel-icon secondary">
-              <FileText size={18} />
-            </div>
-            <span className="overline">EDITORIAL WORKFLOW</span>
-            <h2>Give the conversation a longer life.</h2>
-            <p>Turn each session into thoughtful, useful content.</p>
-            <div className="editorial-flow">
-              {[
-                "Record",
-                "Transcribe",
-                "Draft",
-                "Review",
-                "Approve",
-                "Publish",
-                "Distribute",
-              ].map((step, index) => (
-                <div key={step}>
-                  <span>{index + 1}</span>
-                  <strong>{step}</strong>
-                  {index < 6 && <i />}
-                </div>
-              ))}
-            </div>
+            <h2>Session content</h2>
             <div className="approval-note">
               <CheckCircle2 size={16} />
               <span>
@@ -352,7 +278,7 @@ export default function Chapter() {
               onClick={() =>
                 openForm("content", undefined, {
                   session_id: session?.id || "",
-                  pillar: "Next Chapter",
+                  pillar: projectId ? "Creative direction" : "Next Chapter",
                 })
               }
             >
@@ -363,7 +289,6 @@ export default function Chapter() {
             <section className="panel side-panel compact-side">
               <SectionHeading
                 title="Linked content"
-                sub={`${linkedContent.length} item${linkedContent.length === 1 ? "" : "s"} from this session.`}
                 action={<Link2 size={17} className="muted-icon" />}
               />
               {linkedContent.length ? (
@@ -384,9 +309,7 @@ export default function Chapter() {
                   ))}
                 </div>
               ) : (
-                <div className="small-empty">
-                  Content you link to this session will appear here.
-                </div>
+                <div className="small-empty">No linked content</div>
               )}
               <button className="side-link" onClick={() => setPage("brand")}>
                 Open content library <ArrowRight size={14} />

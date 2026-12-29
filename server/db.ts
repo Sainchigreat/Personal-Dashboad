@@ -117,6 +117,9 @@ function createSqliteBackend(): Db {
     sqlite.exec(
       "ALTER TABLE team_tasks ADD COLUMN submission TEXT NOT NULL DEFAULT ''",
     );
+  for(const table of ["products","sales","leads","campaigns","promotions","prospects","interactions","jobs","projects","chapter_sessions","content_items","tasks"]) {
+    if(!columns(table).includes("work_id")) sqlite.exec("ALTER TABLE "+table+" ADD COLUMN work_id TEXT REFERENCES work_spaces(id) ON DELETE SET NULL");
+  }
   const settingsColumns = columns("settings");
   if (!settingsColumns.includes("platforms"))
     sqlite.exec(

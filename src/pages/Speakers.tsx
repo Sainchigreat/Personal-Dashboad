@@ -1,16 +1,7 @@
-// Next Chapter speaker / partner register (blueprint §9).
-// Explicitly separate from the Graphic Design with AI promotional-partner
-// workflow, which is a daily Course Growth routine.
 import { useMemo, useState, type FormEvent } from "react";
 import { useApp } from "../lib/store";
-import {
-  Button,
-  EmptyState,
-  PageHeader,
-  SectionHeading,
-} from "../components/UI";
-import { Mic2, Plus, Trash2, CalendarDays, CheckCircle2 } from "lucide-react";
-import type { Speaker } from "../types";
+import { Button, EmptyState, SectionHeading } from "../components/UI";
+import { Mic2, Plus, Trash2, CalendarDays } from "lucide-react";
 
 const FILTERS = [
   { value: "all", label: "All" },
@@ -30,7 +21,7 @@ const STATUS = [
   "completed",
 ] as const;
 
-export default function Speakers() {
+export default function Speakers({ projectId }: { projectId?: string }) {
   const { data, create, update, remove, toast, today } = useApp();
   const [filter, setFilter] = useState<string>("all");
   const [selected, setSelected] = useState<string | null>(null);
@@ -40,11 +31,14 @@ export default function Speakers() {
   const speakers = useMemo(
     () =>
       data.speakers.filter(
-        (speaker) => filter === "all" || speaker.invitation_status === filter,
+        (speaker) =>
+          (!projectId || speaker.workspace_id === projectId) &&
+          (filter === "all" || speaker.invitation_status === filter),
       ),
-    [data.speakers, filter],
+    [data.speakers, filter, projectId],
   );
-  const active = speakers.find((speaker) => speaker.id === selected) || speakers[0];
+  const active =
+    speakers.find((speaker) => speaker.id === selected) || speakers[0];
   const followups = useMemo(
     () =>
       data.speaker_followups
@@ -69,60 +63,39 @@ export default function Speakers() {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    await run(
-      async () => {
-        const created = (await create("speakers", {
-          name: trimmed,
-          invitation_status: "not_invited",
-          confirmation_status: "pending",
-        })) as { id: string };
-        setSelected(created.id);
-      },
-      "Speaker added.",
-    );
-    setName("");
+    await run(async () => {
+      const created = (await create("speakers", {
+        name: trimmed,
+        workspace_id: projectId ?? "personal",
+        invitation_status: "not_invited",
+        confirmation_status: "pending",
+      })) as { id: string };
+      setFilter("all");
+      setSelected(created.id);
+      setName("");
+    }, "Speaker added.");
   }
 
   return (
     <div className="page-wrap">
-      <PageHeader
-        eyebrow="NEXT CHAPTER"
-        title="Speaker register"
-        description="Invite, confirm and prepare Next Chapter guests. Course promotional partners are tracked separately in Course Growth."
-      />
-
-      <section className="review-intro">
-        <div>
-          <span className="overline">SPEAKERS &amp; PARTNERS</span>
-          <h2>{data.speakers.length} registered</h2>
-          <p>
-            Track invitation status, confirmation, agreed and alternative dates,
-            reminders, asset requirements, bio/photo receipt, flyer approval and
-            follow-up ownership.
-          </p>
-        </div>
-        <span className="review-intro-icon">
-          <Mic2 size={24} />
-        </span>
-      </section>
-
       <div className="speaker-toolbar">
-        {FILTERS.map((item) => (
-          <button
-            key={item.value}
-            className={filter === item.value ? "chip active" : "chip"}
-            onClick={() => {
-              setFilter(item.value);
-              setSelected(null);
-            }}
-          >
-            {item.label}
-          </button>
-        ))}
+        {data.speakers.length > 0 &&
+          FILTERS.map((item) => (
+            <button
+              key={item.value}
+              className={filter === item.value ? "chip active" : "chip"}
+              onClick={() => {
+                setFilter(item.value);
+                setSelected(null);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
         <form onSubmit={addSpeaker} className="goal-create speaker-add">
           <input
             aria-label="New speaker name"
-            placeholder="Add a speaker or guest…"
+            placeholder="Name"
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -133,15 +106,11 @@ export default function Speakers() {
       </div>
 
       {speakers.length === 0 ? (
-        <EmptyState
-          icon={Mic2}
-          title="No speakers in this view"
-          text="Add a guest to start tracking invitations, confirmations and preparation assets."
-        />
+        <EmptyState icon={Mic2} title="No speakers" />
       ) : (
         <div className="speaker-layout">
           <div className="panel speaker-list">
-            <SectionHeading title="Speakers" sub="Select one to edit its details." />
+            <SectionHeading title="Speakers" />
             {speakers.map((speaker) => (
               <button
                 key={speaker.id}
@@ -150,9 +119,11 @@ export default function Speakers() {
               >
                 <span>
                   <strong>{speaker.name}</strong>
-                  <small>{speaker.topic || "No topic yet"}</small>
+                  {speaker.topic && <small>{speaker.topic}</small>}
                 </span>
-                <span className="speaker-status">{speaker.invitation_status.replaceAll("_", " ")}</span>
+                <span className="speaker-status">
+                  {speaker.invitation_status.replaceAll("_", " ")}
+                </span>
               </button>
             ))}
           </div>
@@ -161,7 +132,6 @@ export default function Speakers() {
             <div className="panel speaker-detail">
               <div className="goal-card-head">
                 <div>
-                  <span className="goal-eyebrow">SPEAKER RECORD</span>
                   <strong>{active.name}</strong>
                 </div>
                 <button
@@ -170,6 +140,7 @@ export default function Speakers() {
                   aria-label="Remove speaker"
                   disabled={busy}
                   onClick={() =>
+                    window.confirm("Remove this speaker and follow-ups?") &&
                     run(async () => {
                       await remove("speakers", active.id);
                       setSelected(null);
@@ -195,16 +166,36 @@ export default function Speakers() {
                         organisation: String(form.get("organisation") || ""),
                         topic: String(form.get("topic") || ""),
                         biography: String(form.get("biography") || ""),
-                        session_id: String(form.get("session_id") || "") || null,
-                        invitation_status: String(form.get("invitation_status") || active.invitation_status),
-                        confirmation_status: String(form.get("confirmation_status") || active.confirmation_status),
-                        agreed_date: String(form.get("agreed_date") || "") || null,
-                        alternative_dates: String(form.get("alternative_dates") || ""),
-                        reminder_dates: String(form.get("reminder_dates") || ""),
-                        reminder_status: String(form.get("reminder_status") || "not_sent"),
-                        asset_requirements: String(form.get("asset_requirements") || ""),
-                        asset_approval_status: String(form.get("asset_approval_status") || "pending"),
-                        bio_photo_received: form.get("bio_photo_received") ? 1 : 0,
+                        session_id:
+                          String(form.get("session_id") || "") || null,
+                        invitation_status: String(
+                          form.get("invitation_status") ||
+                            active.invitation_status,
+                        ),
+                        confirmation_status: String(
+                          form.get("confirmation_status") ||
+                            active.confirmation_status,
+                        ),
+                        agreed_date:
+                          String(form.get("agreed_date") || "") || null,
+                        alternative_dates: String(
+                          form.get("alternative_dates") || "",
+                        ),
+                        reminder_dates: String(
+                          form.get("reminder_dates") || "",
+                        ),
+                        reminder_status: String(
+                          form.get("reminder_status") || "not_sent",
+                        ),
+                        asset_requirements: String(
+                          form.get("asset_requirements") || "",
+                        ),
+                        asset_approval_status: String(
+                          form.get("asset_approval_status") || "pending",
+                        ),
+                        bio_photo_received: form.get("bio_photo_received")
+                          ? 1
+                          : 0,
                         flyer_approved: form.get("flyer_approved") ? 1 : 0,
                         notes: String(form.get("notes") || ""),
                       }),
@@ -213,30 +204,38 @@ export default function Speakers() {
                 }}
               >
                 <div className="goal-grid">
-                  <label>Name<input name="name" defaultValue={active.name} /></label>
-                  <label>Email<input name="email" type="email" defaultValue={active.email} /></label>
-                  <label>Phone<input name="phone" defaultValue={active.phone} /></label>
-                </div>
-                <div className="goal-grid">
-                  <label>Organisation<input name="organisation" defaultValue={active.organisation} /></label>
-                  <label>Topic<input name="topic" defaultValue={active.topic} /></label>
                   <label>
-                    Linked session
-                    <select name="session_id" defaultValue={active.session_id || ""}>
-                      <option value="">No session</option>
-                      {data.chapter_sessions.map((session) => (
-                        <option key={session.id} value={session.id}>
-                          {session.title} · {session.session_date}
-                        </option>
-                      ))}
-                    </select>
+                    Name
+                    <input name="name" defaultValue={active.name} />
                   </label>
+                  <label>
+                    Topic
+                    <input name="topic" defaultValue={active.topic} />
+                  </label>
+                  {data.chapter_sessions.length > 0 && (
+                    <label>
+                      Linked session
+                      <select
+                        name="session_id"
+                        defaultValue={active.session_id || ""}
+                      >
+                        <option value="">No session</option>
+                        {data.chapter_sessions.map((session) => (
+                          <option key={session.id} value={session.id}>
+                            {session.title} · {session.session_date}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
-                <label>Biography<textarea name="biography" rows={3} defaultValue={active.biography} /></label>
                 <div className="goal-grid">
                   <label>
                     Invitation status
-                    <select name="invitation_status" defaultValue={active.invitation_status}>
+                    <select
+                      name="invitation_status"
+                      defaultValue={active.invitation_status}
+                    >
                       {STATUS.map((status) => (
                         <option key={status} value={status}>
                           {status.replaceAll("_", " ")}
@@ -246,7 +245,10 @@ export default function Speakers() {
                   </label>
                   <label>
                     Confirmation
-                    <select name="confirmation_status" defaultValue={active.confirmation_status}>
+                    <select
+                      name="confirmation_status"
+                      defaultValue={active.confirmation_status}
+                    >
                       <option value="pending">pending</option>
                       <option value="confirmed">confirmed</option>
                       <option value="declined">declined</option>
@@ -254,45 +256,126 @@ export default function Speakers() {
                   </label>
                   <label>
                     Agreed date
-                    <input name="agreed_date" type="date" defaultValue={active.agreed_date || ""} />
+                    <input
+                      name="agreed_date"
+                      type="date"
+                      defaultValue={active.agreed_date || ""}
+                    />
                   </label>
                 </div>
-                <div className="goal-grid">
-                  <label>Alternative dates<input name="alternative_dates" defaultValue={active.alternative_dates} /></label>
-                  <label>Reminder dates<input name="reminder_dates" defaultValue={active.reminder_dates} /></label>
+                <details className="plan-details">
+                  <summary>Contact and biography</summary>
+                  <div className="goal-grid">
+                    <label>
+                      Email
+                      <input
+                        name="email"
+                        type="email"
+                        defaultValue={active.email}
+                      />
+                    </label>
+                    <label>
+                      Phone
+                      <input name="phone" defaultValue={active.phone} />
+                    </label>
+
+                    <label>
+                      Organisation
+                      <input
+                        name="organisation"
+                        defaultValue={active.organisation}
+                      />
+                    </label>
+                  </div>
                   <label>
-                    Reminder status
-                    <select name="reminder_status" defaultValue={active.reminder_status}>
-                      <option value="not_sent">not sent</option>
-                      <option value="scheduled">scheduled</option>
-                      <option value="sent">sent</option>
-                      <option value="acknowledged">acknowledged</option>
-                    </select>
+                    Biography
+                    <textarea
+                      name="biography"
+                      rows={3}
+                      defaultValue={active.biography}
+                    />
                   </label>
-                </div>
-                <div className="goal-grid">
-                  <label>Asset requirements<input name="asset_requirements" defaultValue={active.asset_requirements} /></label>
+                </details>
+                <details className="plan-details">
+                  <summary>Reminders and assets</summary>
+                  <div className="goal-grid">
+                    <label>
+                      Alternative dates
+                      <input
+                        name="alternative_dates"
+                        defaultValue={active.alternative_dates}
+                      />
+                    </label>
+                    <label>
+                      Reminder dates
+                      <input
+                        name="reminder_dates"
+                        defaultValue={active.reminder_dates}
+                      />
+                    </label>
+                    <label>
+                      Reminder status
+                      <select
+                        name="reminder_status"
+                        defaultValue={active.reminder_status}
+                      >
+                        <option value="not_sent">not sent</option>
+                        <option value="scheduled">scheduled</option>
+                        <option value="sent">sent</option>
+                        <option value="acknowledged">acknowledged</option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="goal-grid">
+                    <label>
+                      Asset requirements
+                      <input
+                        name="asset_requirements"
+                        defaultValue={active.asset_requirements}
+                      />
+                    </label>
+                    <label>
+                      Creative asset approval
+                      <select
+                        name="asset_approval_status"
+                        defaultValue={active.asset_approval_status}
+                      >
+                        <option value="pending">pending</option>
+                        <option value="in_review">in review</option>
+                        <option value="approved">approved</option>
+                        <option value="changes_requested">
+                          changes requested
+                        </option>
+                      </select>
+                    </label>
+                  </div>
+                  <div className="speaker-checks">
+                    <label className="onboarding-check">
+                      <input
+                        type="checkbox"
+                        name="bio_photo_received"
+                        defaultChecked={Boolean(active.bio_photo_received)}
+                      />
+                      Bio / photo received
+                    </label>
+                    <label className="onboarding-check">
+                      <input
+                        type="checkbox"
+                        name="flyer_approved"
+                        defaultChecked={Boolean(active.flyer_approved)}
+                      />
+                      Flyer approved
+                    </label>
+                  </div>
                   <label>
-                    Creative asset approval
-                    <select name="asset_approval_status" defaultValue={active.asset_approval_status}>
-                      <option value="pending">pending</option>
-                      <option value="in_review">in review</option>
-                      <option value="approved">approved</option>
-                      <option value="changes_requested">changes requested</option>
-                    </select>
+                    Notes
+                    <textarea
+                      name="notes"
+                      rows={2}
+                      defaultValue={active.notes}
+                    />
                   </label>
-                </div>
-                <div className="speaker-checks">
-                  <label className="onboarding-check">
-                    <input type="checkbox" name="bio_photo_received" defaultChecked={Boolean(active.bio_photo_received)} />
-                    Bio / photo received
-                  </label>
-                  <label className="onboarding-check">
-                    <input type="checkbox" name="flyer_approved" defaultChecked={Boolean(active.flyer_approved)} />
-                    Flyer approved
-                  </label>
-                </div>
-                <label>Notes<textarea name="notes" rows={2} defaultValue={active.notes} /></label>
+                </details>
                 <Button type="submit" variant="secondary" disabled={busy}>
                   Save speaker
                 </Button>
@@ -301,7 +384,6 @@ export default function Speakers() {
               <div className="speaker-followups">
                 <SectionHeading
                   title={`Follow-up history (${followups.length})`}
-                  sub="Ownership stays with this workspace; each entry is a real recorded contact."
                 />
                 {followups.map((item) => (
                   <div key={item.id} className="speaker-followup">
@@ -316,41 +398,55 @@ export default function Speakers() {
                   </div>
                 ))}
                 {followups.length === 0 && (
-                  <p className="muted">No follow-ups recorded yet.</p>
+                  <p className="muted">No follow-ups</p>
                 )}
                 <form
                   className="goal-create"
                   onSubmit={(event) => {
                     event.preventDefault();
-                    const form = new FormData(event.currentTarget);
+                    const target = event.currentTarget;
+                    const form = new FormData(target);
                     const summary = String(form.get("summary") || "").trim();
                     if (!summary) return;
-                    run(
-                      async () => {
-                        await create("speaker_followups", {
-                          speaker_id: active.id,
-                          occurred_date: String(form.get("occurred_date") || today),
-                          channel: String(form.get("channel") || ""),
-                          summary,
-                        });
-                        (event.currentTarget as HTMLFormElement).reset();
-                      },
-                      "Follow-up recorded.",
-                    );
+                    run(async () => {
+                      await create("speaker_followups", {
+                        speaker_id: active.id,
+                        occurred_date: String(
+                          form.get("occurred_date") || today,
+                        ),
+                        channel: String(form.get("channel") || ""),
+                        summary,
+                      });
+                      target.reset();
+                    }, "Follow-up recorded.");
                   }}
                 >
-                  <input name="occurred_date" type="date" defaultValue={today} aria-label="Follow-up date" />
-                  <input name="channel" placeholder="Channel (email, call…)" aria-label="Channel" />
-                  <input name="summary" placeholder="What happened?" aria-label="Follow-up summary" />
-                  <Button type="submit" variant="secondary" icon={Plus} disabled={busy}>
+                  <input
+                    name="occurred_date"
+                    type="date"
+                    defaultValue={today}
+                    aria-label="Follow-up date"
+                  />
+                  <input
+                    name="channel"
+                    placeholder="Channel (email, call…)"
+                    aria-label="Channel"
+                  />
+                  <input
+                    name="summary"
+                    placeholder="What happened?"
+                    aria-label="Follow-up summary"
+                  />
+                  <Button
+                    type="submit"
+                    variant="secondary"
+                    icon={Plus}
+                    disabled={busy}
+                  >
                     Log
                   </Button>
                 </form>
               </div>
-              <p className="muted speaker-note">
-                <CheckCircle2 size={13} /> Course promotional partners for Graphic
-                Design with AI are intentionally not part of this register.
-              </p>
             </div>
           )}
         </div>

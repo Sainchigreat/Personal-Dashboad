@@ -306,7 +306,6 @@ export default function Dashboard() {
               <EmptyState
                 icon={ListTodo}
                 title="No tasks for today"
-                text="Use Add task to plan your day."
               />
             )}
           </div>
@@ -355,7 +354,6 @@ export default function Dashboard() {
         <section className="panel project-overview">
           <SectionHeading
             title="Project overview"
-            sub="All projects in your studio"
             action={
               <TextLink onClick={() => setPage("studio")} arrow={false}>
                 View all

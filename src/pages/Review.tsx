@@ -1,6 +1,6 @@
+import { enabledTools } from "../lib/workspace";
 import { useEffect, useState, type FormEvent } from "react";
 import {
-  ArrowRight,
   BarChart3,
   CalendarDays,
   CheckCircle2,
@@ -9,7 +9,6 @@ import {
   CircleDollarSign,
   Clapperboard,
   FileText,
-  Lightbulb,
   MessageCircle,
   Radio,
   Send,
@@ -79,6 +78,10 @@ export default function Review() {
       setSaving(false);
     }
   }
+  const tools = enabledTools(data);
+  const active = (kind: string) =>
+    tools.some((t) => t === kind) ||
+    data.work_spaces?.some((p) => p.kind === kind);
   const statItems = [
     {
       label: "Tasks completed",
@@ -141,7 +144,7 @@ export default function Review() {
       tone: "accent",
     },
     {
-      label: "Next Chapter sessions",
+      label: "Sessions",
       value: metrics.sessions,
       icon: Radio,
       tone: "secondary",
@@ -149,11 +152,7 @@ export default function Review() {
   ];
   return (
     <div className="page-wrap">
-      <PageHeader
-        eyebrow="WORKSPACE"
-        title="Weekly Review"
-        description="Review completed work and set priorities for next week."
-      />
+      <PageHeader title="Weekly Review" />
       <div className="day-toolbar review-toolbar">
         <div className="day-date">
           <span className="day-date-icon">
@@ -192,33 +191,41 @@ export default function Review() {
           />
         </div>
       </div>
-      <section className="review-intro">
-        <div>
-          <span className="overline">YOUR WEEK, IN PERSPECTIVE</span>
-          <h2>Make the progress visible.</h2>
-          <p>Everything below comes from the work you recorded this week.</p>
-        </div>
-        <span className="review-intro-icon">
-          <BarChart3 size={24} />
-        </span>
-      </section>
+
       <div className="review-stats">
-        {statItems.map((item) => (
-          <div className="review-stat" key={item.label}>
-            <span className={`metric-icon ${item.tone}`}>
-              <item.icon size={16} />
-            </span>
-            <strong>{item.value}</strong>
-            <small>{item.label}</small>
-          </div>
-        ))}
+        {statItems
+          .filter(
+            (_, i) =>
+              i < 2 ||
+              active(
+                [
+                  "",
+                  "",
+                  "course",
+                  "course",
+                  "pipeline",
+                  "pipeline",
+                  "pipeline",
+                  "pipeline",
+                  "studio",
+                  "brand",
+                  "chapter",
+                ][i],
+              ),
+          )
+          .map((item) => (
+            <div className="review-stat" key={item.label}>
+              <span className={`metric-icon ${item.tone}`}>
+                <item.icon size={16} />
+              </span>
+              <strong>{item.value}</strong>
+              <small>{item.label}</small>
+            </div>
+          ))}
       </div>
       <div className="review-layout">
         <section className="panel weekly-reflection">
-          <SectionHeading
-            title="Reflect on your week"
-            sub="A little clarity now makes next week easier."
-          />
+          <SectionHeading title="Reflect on your week" />
           <form onSubmit={save}>
             <label>
               Major achievements
@@ -265,11 +272,7 @@ export default function Review() {
               />
             </label>
             <div className="reflection-footer">
-              <span>
-                {review
-                  ? "Your reflection is saved for this week."
-                  : "Your review will be saved to this week."}
-              </span>
+              <span />
               <Button type="submit" variant="primary" disabled={saving}>
                 {saving ? "Saving…" : "Save review"}
               </Button>
@@ -278,10 +281,7 @@ export default function Review() {
         </section>
         <aside className="module-aside">
           <section className="panel side-panel compact-side">
-            <SectionHeading
-              title="The work behind the week"
-              sub="A closer look at your tasks."
-            />
+            <SectionHeading title="Tasks" />
             <div className="review-tasks-heading">
               <span>COMPLETED</span>
               <strong>{completedTasks.length}</strong>
@@ -316,44 +316,20 @@ export default function Review() {
             )}
           </section>
           <section className="panel side-panel compact-side">
-            <SectionHeading
-              title="Compared with last week"
-              sub="A little context, not a scorecard."
-            />
+            <SectionHeading title="Compared with last week" />
             <div className="side-counter">
-              <span>Paid sales</span>
+              <span>Tasks completed</span>
               <strong>
-                {previous.sales} → {metrics.sales}
+                {previous.done} → {metrics.done}
               </strong>
             </div>
             <div className="side-counter">
-              <span>Outreach</span>
+              <span>Tasks incomplete</span>
               <strong>
-                {previous.outreach} → {metrics.outreach}
-              </strong>
-            </div>
-            <div className="side-counter">
-              <span>Projects completed</span>
-              <strong>
-                {previous.projects} → {metrics.projects}
-              </strong>
-            </div>
-            <div className="side-counter">
-              <span>Content published</span>
-              <strong>
-                {previous.published} → {metrics.published}
+                {previous.incomplete} → {metrics.incomplete}
               </strong>
             </div>
           </section>
-          <div className="side-note">
-            <Lightbulb size={17} />
-            <span>
-              <strong>Progress isn’t always linear.</strong>
-              <small>
-                Use what you learned to make a gentler, clearer plan.
-              </small>
-            </span>
-          </div>
         </aside>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { enabledTools } from "../lib/workspace";
 import { useEffect, useMemo, useState } from "react";
 import {
   PanelLeft,
@@ -14,7 +15,6 @@ import {
   CircleDollarSign,
   Clapperboard,
   CloudCog,
-  Command,
   LayoutGrid,
   Menu,
   PenLine,
@@ -25,7 +25,6 @@ import {
   Sparkles,
   UsersRound,
   Target,
-  Mic2,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -40,21 +39,17 @@ const groups: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "GENERAL",
     items: [
-      { page: "command", label: "Command Centre", icon: LayoutGrid },
-      { page: "day", label: "My Day", icon: CheckSquare2 },
+      { page: "day", label: "Today", icon: CheckSquare2 },
+      { page: "week", label: "Week", icon: CalendarDays },
       { page: "goals", label: "Goals", icon: Target },
-      { page: "review", label: "Weekly Review", icon: BarChart3 },
+      { page: "work", label: "Projects", icon: Layers },
     ],
   },
   {
-    title: "MY WORK",
+    title: "EXTRAS",
     items: [
-      { page: "course", label: "Course Growth", icon: CircleDollarSign },
-      { page: "studio", label: "Creative Studio", icon: Clapperboard },
-      { page: "chapter", label: "Next Chapter", icon: Radio },
-      { page: "speakers", label: "Speaker Register", icon: Mic2 },
-      { page: "brand", label: "Personal Brand", icon: PenLine },
-      { page: "pipeline", label: "Client Pipeline", icon: BriefcaseBusiness },
+      { page: "command", label: "Dashboard", icon: LayoutGrid },
+      { page: "review", label: "Weekly Review", icon: BarChart3 },
     ],
   },
   {
@@ -70,52 +65,58 @@ const groups: Array<{ title: string; items: NavItem[] }> = [
   },
 ];
 export const allNav = groups.flatMap((group) => group.items);
+export const optionalNav = allNav.filter(
+  (item) => !["day", "week", "goals", "work", "settings"].includes(item.page),
+);
+function visibleNav(tools: Page[], item: NavItem) {
+  return !optionalNav.includes(item) || tools.includes(item.page);
+}
+const actionPages: Partial<Record<FormName, Page>> = {
+  sale: "course",
+  prospect: "pipeline",
+  project: "studio",
+  content: "brand",
+  session: "chapter",
+};
 const quickActions: Array<{
   name: FormName;
   label: string;
-  description: string;
   icon: LucideIcon;
   tone: string;
 }> = [
   {
     name: "task",
     label: "Add a task",
-    description: "Make a plan",
     icon: CheckSquare2,
     tone: "accent",
   },
   {
     name: "sale",
     label: "Log a sale",
-    description: "Record a payment",
     icon: CircleDollarSign,
     tone: "gold",
   },
   {
     name: "prospect",
     label: "Add a prospect",
-    description: "Grow your network",
     icon: BriefcaseBusiness,
     tone: "secondary",
   },
   {
     name: "project",
     label: "Create a project",
-    description: "Start something new",
     icon: Clapperboard,
     tone: "highlight",
   },
   {
     name: "content",
     label: "Capture an idea",
-    description: "Plan your content",
     icon: PenLine,
     tone: "secondary",
   },
   {
     name: "session",
     label: "Plan a session",
-    description: "Make a conversation happen",
     icon: Radio,
     tone: "accent",
   },
@@ -133,6 +134,13 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     auth,
     notice,
   } = useApp();
+  const tools = enabledTools(data);
+  const business =
+    tools.includes("command") ||
+    (page === "work" && data.work_spaces?.some((p) => p.kind !== "blank"));
+  const actions = quickActions.filter(
+    (a) => tools.includes(actionPages[a.name] ?? "day") || a.name === "task",
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
@@ -276,7 +284,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
           <button
             className="brand-home"
             aria-label="Momentum OS home"
-            onClick={() => navigate("command")}
+            onClick={() => navigate("day")}
           >
             <Logo />
           </button>
@@ -288,85 +296,106 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <X size={18} />
           </button>
         </div>
-        <div className="workspace-switcher">
-          <button
-            className="workspace-label"
-            aria-expanded={workspaceOpen}
-            aria-label="Switch workspace"
-            onClick={() => setWorkspaceOpen((value) => !value)}
-          >
-            <span className="workspace-icon">
-              {page === "team" ? (
-                <UsersRound size={14} />
-              ) : (
-                <Layers size={17} />
-              )}
-            </span>
-            <span>
-              <strong>
-                {page === "team" ? "Team workspace" : "My workspace"}
-              </strong>
-            </span>
-            <ChevronsUpDown size={15} />
-          </button>
-          {workspaceOpen && (
-            <div className="workspace-menu" role="menu">
-              <button
-                role="menuitem"
-                className={page !== "team" ? "active" : ""}
-                onClick={() => {
-                  navigate("command");
-                }}
-              >
-                <Sparkles size={14} />
-                <span>
-                  <strong>Personal</strong>
-                  <small>Private goals, tasks and records</small>
-                </span>
-              </button>
-              <button
-                role="menuitem"
-                className={page === "team" ? "active" : ""}
-                onClick={() => {
-                  navigate("team");
-                }}
-              >
-                <UsersRound size={14} />
-                <span>
-                  <strong>Team workspace</strong>
-                  <small>Shared goals, roster and assignments</small>
-                </span>
-              </button>
-            </div>
-          )}
-        </div>
-        <nav className="sidebar-nav" aria-label="Main navigation">
-          {groups.map((group) => (
-            <div className="nav-group" key={group.title}>
-              <div className="nav-heading">{group.title}</div>
-              {group.items.map((item) => (
+        {tools.includes("team") && (
+          <div className="workspace-switcher">
+            <button
+              className="workspace-label"
+              aria-expanded={workspaceOpen}
+              aria-label="Switch workspace"
+              onClick={() => setWorkspaceOpen((value) => !value)}
+            >
+              <span className="workspace-icon">
+                {page === "team" ? (
+                  <UsersRound size={14} />
+                ) : (
+                  <Layers size={17} />
+                )}
+              </span>
+              <span>
+                <strong>
+                  {page === "team" ? "Team workspace" : "My workspace"}
+                </strong>
+              </span>
+              <ChevronsUpDown size={15} />
+            </button>
+            {workspaceOpen && (
+              <div className="workspace-menu" role="menu">
                 <button
-                  key={item.page}
-                  aria-current={page === item.page ? "page" : undefined}
-                  title={item.label}
-                  aria-label={item.label}
-                  className={`nav-item ${page === item.page ? "active" : ""}`}
-                  onClick={() => navigate(item.page)}
+                  role="menuitem"
+                  className={page !== "team" ? "active" : ""}
+                  onClick={() => {
+                    navigate("day");
+                  }}
                 >
-                  <item.icon size={17} strokeWidth={1.7} />
-                  <span>{item.label}</span>
+                  <Sparkles size={14} />
+                  <span>
+                    <strong>Personal</strong>
+                  </span>
                 </button>
-              ))}
-            </div>
-          ))}
-          {data.cycles.length > 1 && cyclePicker}
+                <button
+                  role="menuitem"
+                  className={page === "team" ? "active" : ""}
+                  onClick={() => {
+                    navigate("team");
+                  }}
+                >
+                  <UsersRound size={14} />
+                  <span>
+                    <strong>Team workspace</strong>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          {groups
+            .map((g) => ({
+              ...g,
+              items: g.items.filter((i) => visibleNav(tools, i)),
+            }))
+            .filter((g) => g.items.length)
+            .map((group) => (
+              <div
+                className="nav-group"
+                role="group"
+                aria-label={group.title}
+                key={group.title}
+              >
+                {group.items.map((item) => (
+                  <button
+                    key={item.page}
+                    aria-current={
+                      page === item.page ||
+                      (item.page === "work" &&
+                        [
+                          "course",
+                          "studio",
+                          "brand",
+                          "chapter",
+                          "speakers",
+                          "pipeline",
+                        ].includes(page))
+                        ? "page"
+                        : undefined
+                    }
+                    title={item.label}
+                    aria-label={item.label}
+                    className={`nav-item ${page === item.page ? "active" : ""}`}
+                    onClick={() => navigate(item.page)}
+                  >
+                    <item.icon size={17} strokeWidth={1.7} />
+                    <span>{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          {business && data.cycles.length > 1 && cyclePicker}
         </nav>
         <div className="sidebar-bottom">
-          {auth.previewEnabled && (
+          {auth.previewEnabled && !auth.browserDemo && (
             <div className="preview-label">
-              {auth.browserDemo
-                ? "Sample data · Local preview"
-                : "Sandbox preview · not private"}
+              {"Sandbox preview · not private"}
             </div>
           )}
           <button
@@ -377,7 +406,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span className="avatar">{initials}</span>
             <span className="profile-copy">
               <strong>{data.settings.name}</strong>
-              <small>Personal workspace</small>
             </span>
             <ChevronDown size={14} />
           </button>
@@ -420,12 +448,12 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               onClick={() => setSearchOpen(true)}
             >
               <Search size={15} />
-              <span>Search workspace</span>
+              <span>Search</span>
               <kbd aria-hidden="true">
                 {navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}
               </kbd>
             </button>
-            {cyclePicker}
+            {business && data.cycles.length > 1 && cyclePicker}
             <div className="popover-anchor">
               <IconButton
                 icon={Bell}
@@ -458,50 +486,47 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                       </button>
                     ))
                   ) : (
-                    <div className="popover-empty">
-                      Nothing waiting on you right now.
-                    </div>
+                    <div className="popover-empty">No alerts</div>
                   )}
                 </div>
               )}
             </div>
-            <div className="popover-anchor">
-              <Button
-                variant="primary"
-                icon={Plus}
-                className="quick-add"
-                aria-label="Quick add"
-                onClick={() => {
-                  setQuickOpen(!quickOpen);
-                  setAlertsOpen(false);
-                }}
-              >
-                Quick add
-              </Button>
-              {quickOpen && (
-                <div className="popover quick-popover">
-                  <div className="popover-title">QUICK ACTIONS</div>
-                  {quickActions.map((action) => (
-                    <button
-                      key={action.name}
-                      onClick={() => {
-                        setQuickOpen(false);
-                        openForm(action.name);
-                      }}
-                    >
-                      <span className={`quick-icon ${action.tone}`}>
-                        <action.icon size={16} />
-                      </span>
-                      <span>
-                        {action.label}
-                        <small>{action.description}</small>
-                      </span>
-                      <ChevronRight size={14} />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            {actions.length > 1 && (
+              <div className="popover-anchor">
+                <Button
+                  variant="primary"
+                  icon={Plus}
+                  className="quick-add"
+                  aria-label="Quick add"
+                  onClick={() => {
+                    setQuickOpen(!quickOpen);
+                    setAlertsOpen(false);
+                  }}
+                >
+                  Quick add
+                </Button>
+                {quickOpen && (
+                  <div className="popover quick-popover">
+                    <div className="popover-title">QUICK ACTIONS</div>
+                    {actions.map((action) => (
+                      <button
+                        key={action.name}
+                        onClick={() => {
+                          setQuickOpen(false);
+                          openForm(action.name);
+                        }}
+                      >
+                        <span className={`quick-icon ${action.tone}`}>
+                          <action.icon size={16} />
+                        </span>
+                        <span>{action.label}</span>
+                        <ChevronRight size={14} />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </header>
         <main className="main-content">{children}</main>
@@ -521,13 +546,24 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
   const [query, setQuery] = useState("");
   const term = query.trim().toLowerCase();
   const results = [
-    ...allNav.map((item) => ({
-      id: `page-${item.page}`,
-      title: item.label,
-      subtitle: "Go to page",
-      icon: item.icon,
-      action: () => setPage(item.page),
-    })),
+    ...allNav
+      .filter((i) => visibleNav(enabledTools(data), i))
+      .map((item) => ({
+        id: `page-${item.page}`,
+        title: item.label,
+        subtitle: "Page",
+        icon: item.icon,
+        action: () => setPage(item.page),
+      })),
+    ...data.monthly_goals
+      .filter((g) => g.status !== "archived")
+      .map((g) => ({
+        id: g.id,
+        title: g.title,
+        subtitle: "Goal",
+        icon: Target,
+        action: () => setPage("goals"),
+      })),
     ...data.tasks.map((item) => ({
       id: `task-${item.id}`,
       title: item.title,
@@ -538,13 +574,21 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
         openForm("task", asRecord(item));
       },
     })),
+    ...(data.work_spaces ?? []).map((item) => ({
+      id: item.id,
+      title: item.title,
+      subtitle: "Project",
+      icon: Layers,
+      action: () => {
+        location.hash = "work/" + item.id;
+      },
+    })),
     ...data.projects.map((item) => ({
       id: `project-${item.id}`,
       title: item.title,
-      subtitle: "Creative project",
+      subtitle: "Project",
       icon: Clapperboard,
       action: () => {
-        setPage("studio");
         openForm("project", asRecord(item));
       },
     })),
@@ -554,7 +598,7 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       subtitle: "Prospect",
       icon: BriefcaseBusiness,
       action: () => {
-        setPage("pipeline");
+        location.hash = "work/" + (item.work_id || "pipeline");
         openForm("prospect", asRecord(item));
       },
     })),
@@ -564,17 +608,17 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
       subtitle: "Content",
       icon: PenLine,
       action: () => {
-        setPage("brand");
+        location.hash = "work/" + (item.work_id || "brand");
         openForm("content", asRecord(item));
       },
     })),
     ...data.chapter_sessions.map((item) => ({
       id: `session-${item.id}`,
       title: item.title,
-      subtitle: "Next Chapter session",
+      subtitle: "Session",
       icon: Radio,
       action: () => {
-        setPage("chapter");
+        location.hash = "work/" + (item.work_id || "chapter");
         openForm("session", asRecord(item));
       },
     })),
@@ -585,16 +629,13 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
     )
     .slice(0, 9);
   return (
-    <Modal
-      title="Search your workspace"
-      subtitle="Find a page, task, project, prospect, or idea."
-      onClose={onClose}
-    >
+    <Modal title="Search" onClose={onClose}>
       <div className="search-modal">
         <div className="search-input">
           <Search size={18} />
           <input
-            placeholder="Start typing..."
+            aria-label="Search"
+            placeholder="Search…"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -621,13 +662,8 @@ function SearchDialog({ onClose }: { onClose: () => void }) {
               </button>
             ))
           ) : (
-            <div className="popover-empty">
-              No matches yet. Try another search.
-            </div>
+            <div className="popover-empty">No results</div>
           )}
-        </div>
-        <div className="search-help">
-          <Command size={13} /> Search stays inside your workspace.
         </div>
       </div>
     </Modal>

@@ -23,6 +23,8 @@ import type {
 } from "../types";
 
 const pages: Page[] = [
+  "work",
+  "week",
   "command",
   "day",
   "course",
@@ -38,10 +40,11 @@ const pages: Page[] = [
   "settings",
 ];
 const pageFromHash = (): Page => {
-  const page = location.hash.replace(/^#\/?/, "") as Page;
-  return pages.includes(page) ? page : "command";
+  const page = location.hash.replace(/^#\/?/, "").split("/")[0] as Page;
+  return pages.includes(page) ? page : "day";
 };
 export type Context = {
+  projectId?: string;
   data: Data;
   cycle: Cycle;
   today: string;
@@ -77,7 +80,7 @@ export type Context = {
   signOut: () => Promise<void>;
   notice: { message: string; kind: "success" | "error" } | null;
 };
-const AppContext = createContext<Context | null>(null);
+export const AppContext = createContext<Context | null>(null);
 export const useApp = () => {
   const value = useContext(AppContext);
   if (!value) throw new Error("App context unavailable");

@@ -37,6 +37,20 @@ const resource = (fields: z.ZodRawShape, required: string[] = []) => ({
 });
 
 export const configs = {
+  work_spaces: resource(
+    {
+      title: short,
+      kind: z.enum([
+        "blank",
+        "course",
+        "studio",
+        "chapter",
+        "brand",
+        "pipeline",
+      ]),
+    },
+    ["title", "kind"],
+  ),
   cycles: resource(
     {
       month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
@@ -55,11 +69,18 @@ export const configs = {
     ["month"],
   ),
   products: resource(
-    { name: short, price: nonnegative, description: long, active: flag },
+    {
+      work_id: optionalId,
+      name: short,
+      price: nonnegative,
+      description: long,
+      active: flag,
+    },
     ["name"],
   ),
   tasks: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       project_id: optionalId,
       session_id: optionalId,
@@ -87,6 +108,7 @@ export const configs = {
   ),
   sales: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       product_id: optionalId,
       buyer: short,
@@ -101,6 +123,7 @@ export const configs = {
   ),
   leads: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       name: short,
       contact: short,
@@ -121,6 +144,7 @@ export const configs = {
   ),
   campaigns: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       name: short,
       channel: short,
@@ -131,11 +155,18 @@ export const configs = {
     ["name"],
   ),
   promotions: resource(
-    { cycle_id: cycle, promotion_date: dateValue, channel: short, notes: long },
+    {
+      work_id: optionalId,
+      cycle_id: cycle,
+      promotion_date: dateValue,
+      channel: short,
+      notes: long,
+    },
     ["promotion_date"],
   ),
   prospects: resource(
     {
+      work_id: optionalId,
       company: short,
       contact: short,
       website: link,
@@ -163,6 +194,7 @@ export const configs = {
   ),
   interactions: resource(
     {
+      work_id: optionalId,
       prospect_id: optionalId,
       kind: z.enum([
         "outreach",
@@ -180,6 +212,7 @@ export const configs = {
   ),
   jobs: resource(
     {
+      work_id: optionalId,
       company: short,
       role: short,
       url: link,
@@ -192,6 +225,7 @@ export const configs = {
   ),
   projects: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       title: short,
       type: short,
@@ -222,6 +256,7 @@ export const configs = {
   ),
   chapter_sessions: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       title: short,
       central_question: long,
@@ -255,6 +290,7 @@ export const configs = {
   ),
   content_items: resource(
     {
+      work_id: optionalId,
       cycle_id: cycle,
       project_id: optionalId,
       session_id: optionalId,
@@ -386,9 +422,19 @@ export const configs = {
       agreed_date: dateValue,
       alternative_dates: long,
       reminder_dates: long,
-      reminder_status: z.enum(["not_sent", "scheduled", "sent", "acknowledged"]),
+      reminder_status: z.enum([
+        "not_sent",
+        "scheduled",
+        "sent",
+        "acknowledged",
+      ]),
       asset_requirements: long,
-      asset_approval_status: z.enum(["pending", "in_review", "approved", "changes_requested"]),
+      asset_approval_status: z.enum([
+        "pending",
+        "in_review",
+        "approved",
+        "changes_requested",
+      ]),
       bio_photo_received: flag,
       flyer_approved: flag,
       owner_id: optionalId,
@@ -467,6 +513,7 @@ export const settingsSchema = z
 
 export type Resource = keyof typeof configs;
 export const foreignKeys: Record<string, string> = {
+  work_id: "work_spaces",
   cycle_id: "cycles",
   product_id: "products",
   project_id: "projects",

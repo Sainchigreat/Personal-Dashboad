@@ -1,28 +1,28 @@
 # Momentum OS
 
-**One system. Every ambition. Continuous momentum.**
-
-Momentum OS is a private operating workspace for turning long-term ambitions into monthly cycles, daily plans, creative work, relationships, and measurable outcomes. One owner can also invite a team into a deliberately separate shared workspace. November 2026 is the initial configuration—not a separate application or a permanent rule.
+Momentum opens on Today. Add a dated task, plan a week, or create a goal with an optional deadline. New workspaces start empty.
 
 ## What's included
 
-- **Command Centre** separates today's plan from the selected month's paid sales and revenue, with outreach, creative progress, real follow-ups, upcoming sessions, and project visibility.
-- **My Day** supports dated tasks, three high-priority outcomes, timeboxes, estimates and actual time, reordering, explicit carry-forward, focus mode, and daily reflections. Editable recurring plans are generated once when a local day is first opened; they start incomplete.
+- **Projects** lets you create a blank project, course, session series, creative studio, personal brand, or client pipeline. Sessions includes Speakers. Existing records are grouped under their original project names.
+- **Week** lets you add weekly goals and schedule tasks on individual days.
+- **Dashboard** separates today's plan from the selected month's paid sales and revenue, with outreach, creative progress, real follow-ups, upcoming sessions, and project visibility.
+- **Today** supports dated tasks, three high-priority outcomes, timeboxes, estimates and actual time, reordering, explicit carry-forward, focus mode, and daily reflections. Editable recurring plans are generated once when a local day is first opened; they start incomplete.
 - **Course Growth** records products, paid/pending/refunded sales, enquiries, campaigns, and manually logged promotions. Only positive-amount records marked `paid` count as sales and realised revenue.
 - **Client Pipeline** stores prospects, separate research dates and interaction records, follow-ups, deal values, and a separate job-application list. Only recorded outreach and sent follow-ups count as outreach; research and replies do not.
 - **Creative Studio** manages briefs, deadlines, stages, output links, and project-to-content relationships. A completed stage records its actual completion time.
 - **Next Chapter** manages sessions, guest details, a generated session checklist and linked planning tasks. The **Speaker Register** tracks invitations, confirmations, dates, asset requirements, flyer approval and follow-up history separately from the course promotional-partner workflow. Session content and AI-assisted content require explicit human approval before being marked published or distributed.
 - **Personal Brand** manages an idea bank and date-ordered content list, platforms, drafts, project/session links, and manually recorded publication states. It does not publish externally.
-- **Goals** connects Monthly Goals → Weekly Goals → Daily Deliverables with drill-down, week navigation, explicit carry-forward and authoritative progress (paid sales, realised revenue, published content, project stages, sent outreach). New accounts start with an empty state and a skippable onboarding guide; the verified owner's November 2-8 plan is applied only by the owner-scoped backfill in `scripts/backfill-goals.ts`.
+- **Goals** connects dated goals to weekly goals and tasks. Each level can also stand alone. Choose manual progress or a source such as paid sales, revenue, completed tasks, or publishing.
 - **Weekly Review** derives its numbers from recorded activity and saves reflections. Settings cover profile, working hours, timezone, recurring plans, platforms, theme, in-app attention badges, products, cycles, and JSON export.
 - **Cycle rollover** archives the active cycle, accepts new targets and objectives, and optionally creates linked copies of unfinished tasks while marking the originals as carried. Projects, prospects, and content remain available. Historical sales and targets are retained. A reminder appears when an active cycle is in the past; rollover is deliberately user-initiated, not silent.
 - **Team Workspace** shares intentionally created goals and assignments without sharing the owner's personal data. Members see shared goals, the team roster, and their own assignments and discussions. Owners and managers can manage and review shared work. Assigned team work appears separately in the owner's My Day when due and never changes personal task metrics. Team members get their own Momentum OS portal and appearance preference.
 
 The white-first Light appearance is the default across personal and team workspaces. In **Settings → General → Appearance**, you can also choose Dark or have the interface follow your device, then save. A one-time migration changes the previous automatic default (and untouched legacy dark defaults) to Light; explicit Light/Dark choices and all workspace records are retained. A later System selection is never reset on restart.
 
-Initial values are editable: **Graphic Design with AI** at ₦14,900, 68 paid sales, ₦1,013,200 revenue target, 20 daily outreach actions, two weekly creative projects, a Friday Next Chapter cadence, Tuesday/Wednesday/Friday course publishing, Africa/Lagos, and 08:00–17:00 work hours. Initial tasks are _plans_, not completed activity; no sales or engagement are fabricated.
+## Upgrading an existing installation
 
-The current goal-driven planner also includes fixed weekday suggestions and starter review blocks at 05:00 and 06:00. Those suggestions do not yet adapt when cycle days or work hours change; generated tasks can be edited or removed, and the recurring plan can be turned off in Settings. Unfinished tasks are never carried forward automatically.
+Apply `supabase/migrations/20261229000100_project_tools.sql` to the existing PostgreSQL schema before deploying this version. SQLite upgrades on startup. Both add `work_spaces` and nullable `work_id` references. Existing rows keep their original links. The existing `workspace_id` fields on speakers and goals identify their project. Project records are grouped by `src/lib/workspace.ts`. Team accounts remain separate.
 
 ## Architecture
 
@@ -108,7 +108,7 @@ npm run build:preview
 # Open preview-dist/index.html in your browser.
 ```
 
-This demo is generated from a fresh set of default settings, not from your database. It runs the same interface with a browser-only demo adapter: changes remain in that browser's local storage, are not synced to the real application, and may be lost when browser data is cleared. The Team Workspace includes one clearly labelled sample teammate and a **Preview sample member** switch, so the assignment/review flow can be tried locally. This is not a real account or a security boundary; invitations are disabled in both the browser demo and the public sandbox. If browser storage is blocked, it falls back to memory and warns that changes will be lost on refresh. **It has no private account or secure backend; do not use it for sensitive information.** The browser demo dates its build-day sample tasks to the viewer's first day; later days use recurring templates but do not yet reproduce the server planner's weekday suggestions or guest reminders. The authenticated SQLite application remains the real system of record. The generated `preview/index.html` checked into this public repository is this demo only and never contains private SQLite data. Rebuild it with `npm run build:preview` and copy `preview-dist/index.html` to `preview/index.html` before publishing an updated preview. It embeds the white-first desktop and mobile screenshots (`preview/screenshot-light.png` and `preview/screenshot-mobile.png`) as clearly labelled visual fallbacks when a third-party previewer blocks scripts; update them when the interface changes.
+The standalone preview starts empty and saves changes in this browser only. Clearing browser data can remove the preview records. Keep sensitive data out of the preview. To build a separate example with sample activity, run `node --import tsx scripts/build-preview.ts --personal` after `npm run build:preview`. The two builds use different storage keys. Neither reads the production database.
 
 ```bash
 npm test          # business rules, authentication, persistence, and rollover
@@ -164,9 +164,9 @@ token, site ID or reachable Netlify API). No database secret is committed.
 
 This is a working MVP, not the entire long-term specification. The managed Supabase database, auth, RLS, RPCs and REST API are now built; **not yet implemented**: switching the existing workspace pages from the local adapter to the cloud adapter, a real LLM behind the rules-based suggestion engine, scheduled cron planning, account recovery, email delivery or independent mailbox verification, adding existing accounts to a team, multiple team workspaces, in-app JSON restore or CSV export, external integrations or notifications, file uploads, automatic session generation, a drag-and-drop calendar, dedicated guest/customer directories, detailed campaign/content performance analytics, and a dedicated end-of-month review form. Campaign results, session transcripts, guest names, and other context can currently be recorded as notes or fields. Project/task time is entered manually. No AI drafting, payment processing, WhatsApp/email sending, or publishing is performed by the app. The user must explicitly record those actions elsewhere and log what actually happened.
 
-## Goal hierarchy and onboarding
+## Goal hierarchy
 
-Monthly Goals → Weekly Goals → Daily Deliverables are additive tables
+Dated goals, weekly goals and tasks use the existing tables
 (`monthly_goals`, `weekly_goals`, `goal_links`, `tasks.weekly_goal_id`) with
 owner scoping, foreign keys and indexes. See [`docs/GOAL-HIERARCHY.md`](docs/GOAL-HIERARCHY.md)
 for the schema, the owner-only backfill, progress-source rules and the current
@@ -201,7 +201,7 @@ Chisom's plan belongs to **one verified account only** (`personal_plan_owner`
 marker / `MOMENTUM_PERSONAL_OWNER_EMAIL`, server-side). Data lives in
 `server/personalPlan.ts`; `npm run reconcile:personal -- --owner-id <id> --apply`
 applies it idempotently. All other accounts start clean and build their own
-routine through onboarding.
+routine through Settings.
 
 - **Prospecting:** research is delivered by the separate prospect-research
   system as a daily prospect report. Chisom reviews the report, sends 20

@@ -1,3 +1,4 @@
+import { enabledTools } from "../lib/workspace";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowDown,
@@ -5,27 +6,24 @@ import {
   ArrowUp,
   CalendarClock,
   CalendarDays,
-  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Clock3,
+  NotebookPen,
   Focus,
-  ListTodo,
+  Ellipsis,
   Pencil,
   Plus,
-  RotateCcw,
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
-import { addDays, displayDate } from "../lib/date";
+import { addDays, displayDate, weekStart } from "../lib/date";
 import { dayTasks, isOpenTask, percentage } from "../lib/metrics";
 import type { Task } from "../types";
 import { TeamDaySection } from "../components/TeamWork";
 import {
   Button,
   Checkbox,
-  EmptyState,
   IconButton,
-  PageHeader,
+  Modal,
   Pill,
   Progress,
   SectionHeading,
@@ -75,8 +73,6 @@ export default function MyDay() {
   const priorities = tasks
     .filter((task) => task.priority === "high")
     .slice(0, 3);
-  const priorityIds = new Set(priorities.map((task) => task.id));
-  const others = tasks.filter((task) => !priorityIds.has(task.id));
   const unscheduled = data.tasks.filter(
     (task) => !task.due_date && isOpenTask(task),
   );
@@ -88,9 +84,6 @@ export default function MyDay() {
     0,
     workMinutes(data.settings.work_end) - workMinutes(data.settings.work_start),
   );
-  const scheduled = tasks
-    .filter((task) => task.scheduled_time)
-    .sort((a, b) => a.scheduled_time.localeCompare(b.scheduled_time));
   async function patch(task: Task, values: Record<string, unknown>) {
     try {
       await update("tasks", task.id, values);
@@ -143,7 +136,8 @@ export default function MyDay() {
     try {
       if (note) await update("daily_notes", note.id, notes);
       else await create("daily_notes", { day, ...notes });
-      toast("Daily reflection saved.");
+      setReflect(false);
+      toast("Reflection saved.");
     } catch (e) {
       toast(
         e instanceof Error ? e.message : "Unable to save reflection.",
@@ -158,6 +152,7 @@ export default function MyDay() {
       due_date: day,
       cycle_id: day.startsWith(cycle.month) ? cycle.id : "",
     });
+  const [actionsFor, showActions] = useState("");
   const renderTask = (task: Task, index: number) => (
     <div
       className={`day-task ${task.status === "done" ? "is-done" : ""}`}
@@ -175,36 +170,34 @@ export default function MyDay() {
         onClick={() => openForm("task", asRecord(task))}
       >
         <strong>{task.title}</strong>
-        <span>
-          <span
-            className="category-dot task-dot"
-            data-category={task.category}
-          />
-          {task.category}
-          {task.scheduled_time && (
-            <>
-              {" "}
-              <i>·</i> {task.scheduled_time}
-            </>
-          )}
-          {task.estimated_minutes > 0 && (
-            <>
-              {" "}
-              <i>·</i> {formatMinutes(task.estimated_minutes)}
-            </>
-          )}
-          {task.actual_minutes > 0 && (
-            <>
-              {" "}
-              <i>·</i> {formatMinutes(task.actual_minutes)} actual
-            </>
-          )}
-        </span>
+        {(task.scheduled_time ||
+          task.estimated_minutes > 0 ||
+          task.actual_minutes > 0) && (
+          <span>
+            {[
+              task.scheduled_time,
+              task.estimated_minutes > 0 &&
+                formatMinutes(task.estimated_minutes),
+              task.actual_minutes > 0 &&
+                formatMinutes(task.actual_minutes) + " actual",
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+        )}
       </button>
-      <Pill tone={task.priority === "high" ? "accent" : "neutral"}>
-        {task.priority}
-      </Pill>
-      <div className="task-actions">
+      {task.priority === "high" && <Pill tone="accent">High</Pill>}
+      <IconButton
+        className="mobile-task-menu"
+        icon={Ellipsis}
+        label={"Actions for " + task.title}
+        onClick={() => showActions(actionsFor === task.id ? "" : task.id)}
+      />
+      <div
+        className={
+          actionsFor === task.id ? "task-actions expanded" : "task-actions"
+        }
+      >
         <IconButton
           icon={ArrowUp}
           label="Move task up"
@@ -230,290 +223,254 @@ export default function MyDay() {
       </div>
     </div>
   );
+
+  const [title, setTitle] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [reflect, setReflect] = useState(false);
+  const week = weekStart(day);
+  const weekGoals = data.weekly_goals.filter(
+    (g) => g.week_start === week && g.status === "active",
+  );
+  const [goal, setGoal] = useState("");
+  const goalId = weekGoals.some((g) => g.id === goal) ? goal : "";
+  async function add(event: FormEvent) {
+    event.preventDefault();
+    if (!title.trim() || adding) return;
+    setAdding(true);
+    try {
+      await create("tasks", {
+        title: title.trim(),
+        priority: "medium",
+        status: "todo",
+        category: "Personal",
+        due_date: day,
+        weekly_goal_id: goalId || null,
+        work_id:
+          data.work_spaces?.find(
+            (p) =>
+              p.id === weekGoals.find((g) => g.id === goalId)?.workspace_id,
+          )?.id ?? null,
+        cycle_id: day.startsWith(cycle.month) ? cycle.id : null,
+        sort_order: Math.max(-1, ...tasks.map((t) => t.sort_order)) + 1,
+      });
+      setTitle("");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Unable to add task.", "error");
+    } finally {
+      setAdding(false);
+    }
+  }
   return (
-    <div className="page-wrap">
-      <PageHeader
-        eyebrow="YOUR DAILY WORKSPACE"
-        title="My Day"
-        description="Choose priorities, schedule tasks, and review your day."
-        actions={
-          <>
-            <Button icon={Focus} onClick={() => setFocus(!focus)}>
-              {focus ? "Exit focus" : "Focus mode"}
-            </Button>
-            <Button variant="primary" icon={Plus} onClick={addTask}>
-              Add task
-            </Button>
-          </>
-        }
-      />
-      <div className="day-toolbar">
-        <div className="day-date">
-          <span className="day-date-icon">
-            <CalendarDays size={18} />
-          </span>
-          <div>
-            <strong>
-              {day === today ? "Today" : displayDate(day, { weekday: "long" })}
-            </strong>
-            <span>
-              {displayDate(day, {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </span>
-          </div>
-        </div>
-        <div className="day-nav">
+    <div className="page-wrap planner">
+      <div className="plan-head">
+        <h1>
+          {day === today ? "Today" : displayDate(day, { weekday: "long" })}
+        </h1>
+        <time>
+          {displayDate(day, { month: "long", day: "numeric", year: "numeric" })}
+        </time>
+        <div className="plan-controls">
           <IconButton
             icon={ChevronLeft}
-            label="Previous day"
-            onClick={() => setDay(addDays(day, -1))}
+            label="Previous week"
+            onClick={() => setDay(addDays(day, -7))}
           />
-          <button
-            onClick={() => setDay(today)}
-            className={day === today ? "current" : ""}
-          >
-            Today
-          </button>
+          {day !== today && (
+            <button className="plain-action" onClick={() => setDay(today)}>
+              Today
+            </button>
+          )}
+          <label className="jump-day">
+            <CalendarDays size={17} />
+            <input
+              aria-label="Go to date"
+              type="date"
+              value={day}
+              onChange={(e) => {
+                if (e.target.value) setDay(e.target.value);
+              }}
+            />
+          </label>
           <IconButton
             icon={ChevronRight}
-            label="Next day"
-            onClick={() => setDay(addDays(day, 1))}
+            label="Next week"
+            onClick={() => setDay(addDays(day, 7))}
           />
         </div>
       </div>
-      <div className={`day-layout ${focus ? "focus-layout" : ""}`}>
-        <div className="day-main">
-          <section className="panel day-progress-card">
-            <div>
-              <h2>Daily progress</h2>
-              <p>
-                {done} completed <span>·</span> {tasks.length - done} remaining
-              </p>
-            </div>
-            <div className="day-progress-right">
-              <strong>
-                {percentage(done, tasks.length)}
-                <small>%</small>
-              </strong>
-              <Progress value={percentage(done, tasks.length)} />
-            </div>
-          </section>
-          <section className="panel task-panel">
-            <SectionHeading
-              title="Priority outcomes"
-
-              action={<Pill tone="accent">{priorities.length} / 3</Pill>}
+      <section className="panel agenda">
+        <div className="date-strip">
+          {Array.from({ length: 7 }, (_, i) => {
+            const d = addDays(week, i);
+            return (
+              <button
+                key={d}
+                aria-label={displayDate(d, {
+                  weekday: "long",
+                  month: "long",
+                  day: "numeric",
+                })}
+                aria-pressed={d === day}
+                aria-current={d === today ? "date" : undefined}
+                onClick={() => setDay(d)}
+              >
+                {displayDate(d, { weekday: "short" })}
+                <strong>{Number(d.slice(-2))}</strong>
+                {dayTasks(data, d).some(isOpenTask) && <i />}
+              </button>
+            );
+          })}
+        </div>
+        <div className="plan-body">
+          <div className="plan-head">
+            <h2>Tasks</h2>
+            {tasks.length > 0 && (
+              <span className="plan-count">
+                {done} / {tasks.length}
+              </span>
+            )}
+            {priorities.length > 0 && (
+              <Button
+                variant="ghost"
+                icon={Focus}
+                onClick={() => setFocus(!focus)}
+              >
+                {focus ? "Show all" : "Focus"}
+              </Button>
+            )}
+            <IconButton
+              icon={CalendarClock}
+              label="Schedule a task"
+              onClick={addTask}
             />
-            <div className="day-task-list">
-              {priorities.length ? (
-                priorities.map((task) =>
-                  renderTask(
-                    task,
-                    tasks.findIndex((item) => item.id === task.id),
-                  ),
-                )
-              ) : (
-                <EmptyState
-                  icon={Focus}
-                  title="Choose what matters most"
-                  text="Set a task to high priority to bring it into focus."
-                  action={
-                    <Button variant="ghost" icon={Plus} onClick={addTask}>
-                      Add a priority
-                    </Button>
-                  }
-                />
-              )}
+          </div>
+          {tasks.length > 0 && (
+            <Progress value={percentage(done, tasks.length)} />
+          )}
+          {(focus && priorities.length ? priorities : tasks).map((t) =>
+            renderTask(t, tasks.indexOf(t)),
+          )}
+          <form onSubmit={add} className="plan-add">
+            <Plus size={18} />
+            <input
+              aria-label="Task"
+              placeholder="Add a task"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              disabled={adding}
+            />
+            {weekGoals.length > 0 && (
+              <select
+                aria-label="Weekly goal"
+                value={goalId}
+                onChange={(e) => setGoal(e.target.value)}
+              >
+                <option value="">Weekly goal</option>
+                {weekGoals.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.outcome}
+                  </option>
+                ))}
+              </select>
+            )}
+            <Button type="submit" variant="primary" disabled={adding}>
+              Add
+            </Button>
+          </form>
+          {totalMinutes > 0 && (
+            <div className="time-caption">
+              <span>{formatMinutes(totalMinutes)} planned</span>
+              <span>{formatMinutes(available)} available</span>
             </div>
-          </section>
-          {!focus && (
-            <>
-              <section className="panel task-panel">
-                <SectionHeading
-                  title="Your plan"
-
-                  action={
-                    <button className="plain-action" onClick={addTask}>
-                      <Plus size={15} /> Add task
-                    </button>
-                  }
-                />
-                <div className="day-task-list">
-                  {others.length ? (
-                    others.map((task) =>
-                      renderTask(
-                        task,
-                        tasks.findIndex((item) => item.id === task.id),
-                      ),
-                    )
-                  ) : (
-                    <div className="inline-empty">
-                      Your list is clear. Add a task when you’re ready.
-                    </div>
-                  )}
-                </div>
-                {open.length > 0 && (
-                  <div className="task-panel-footer">
-                    <span>Plans change. Adjust them when you need to.</span>
-                    <button onClick={carry}>
-                      Carry unfinished forward <ArrowRight size={14} />
-                    </button>
-                  </div>
-                )}
-              </section>
-              {unscheduled.length > 0 && (
-                <section className="panel task-panel">
-                  <SectionHeading
-                    title="Unscheduled"
-                    sub="Give these tasks a day when you are ready."
-                  />
-                  <div className="day-task-list">
-                    {unscheduled.map((task) => (
-                      <div className="unscheduled-row" key={task.id}>
-                        <span>
-                          {task.title}
-                          <small>{task.category}</small>
-                        </span>
-                        <Button onClick={() => patch(task, { due_date: day })}>
-                          Plan for this day
-                        </Button>
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-              <TeamDaySection day={day} onOpenTeam={() => setPage("team")} />
-              <section className="panel reflection-panel">
-                <SectionHeading
-                  title="Daily reflection"
-                  sub="A moment to notice what worked and what comes next."
-                />
-                <form onSubmit={saveNotes} className="reflection-form">
-                  <div className="reflection-grid">
-                    <label>
-                      Today’s wins
-                      <textarea
-                        rows={3}
-                        placeholder="What went well?"
-                        value={notes.wins}
-                        onChange={(event) =>
-                          setNotes({ ...notes, wins: event.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Blockers
-                      <textarea
-                        rows={3}
-                        placeholder="What got in the way?"
-                        value={notes.blockers}
-                        onChange={(event) =>
-                          setNotes({ ...notes, blockers: event.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Lessons
-                      <textarea
-                        rows={3}
-                        placeholder="What did you learn?"
-                        value={notes.lessons}
-                        onChange={(event) =>
-                          setNotes({ ...notes, lessons: event.target.value })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Tomorrow’s first action
-                      <textarea
-                        rows={3}
-                        placeholder="Start tomorrow with…"
-                        value={notes.tomorrow}
-                        onChange={(event) =>
-                          setNotes({ ...notes, tomorrow: event.target.value })
-                        }
-                      />
-                    </label>
-                  </div>
-                  <div className="reflection-footer">
-                    <span>Only you can see your reflections.</span>
-                    <Button type="submit" variant="primary" disabled={saving}>
-                      {saving ? "Saving…" : "Save reflection"}
-                    </Button>
-                  </div>
-                </form>
-              </section>
-            </>
           )}
         </div>
-        {!focus && (
-          <aside className="day-aside">
-            <section className="panel time-card">
-              <div className="aside-icon">
-                <Clock3 size={19} />
-              </div>
-
-              <h2>Your time budget</h2>
-
-              <div className="time-total">
-                <strong>{formatMinutes(totalMinutes)}</strong>
-                <span>planned</span>
-              </div>
-              <Progress
-                value={percentage(totalMinutes, available)}
-                color={totalMinutes > available ? "highlight" : "accent"}
-              />
-              <div className="time-caption">
-                <span>
-                  {data.settings.work_start} – {data.settings.work_end}
-                </span>
-                <span>{formatMinutes(available)} available</span>
-              </div>
-              {totalMinutes > available && (
-                <p className="time-warning">
-                  You’ve planned more time than your work window. Consider
-                  adjusting your day.
-                </p>
-              )}
-            </section>
-            <section className="panel schedule-card">
-              <SectionHeading title="Timeboxes" />
-              <div className="schedule-list">
-                {scheduled.length ? (
-                  scheduled.map((task) => (
-                    <button
-                      key={task.id}
-                      onClick={() => openForm("task", asRecord(task))}
-                    >
-                      <span>{task.scheduled_time}</span>
-                      <div>
-                        <strong>{task.title}</strong>
-                        <small>
-                          {task.estimated_minutes
-                            ? formatMinutes(task.estimated_minutes)
-                            : "No duration set"}
-                        </small>
-                      </div>
-                    </button>
-                  ))
-                ) : (
-                  <div className="schedule-empty">
-                    <div className="schedule-line" />
-                    <span>
-                      No timeboxes yet.
-                      <br />
-                      Add a start time to a task to see it here.
-                    </span>
-                  </div>
-                )}
-              </div>
-            </section>
-          </aside>
+      </section>
+      <div className="plan-footer">
+        <Button
+          variant="ghost"
+          icon={NotebookPen}
+          onClick={() => setReflect(true)}
+        >
+          Daily reflection
+        </Button>
+        {open.length > 0 && (
+          <Button variant="ghost" icon={ArrowRight} onClick={carry}>
+            Move unfinished to tomorrow
+          </Button>
         )}
       </div>
+      {unscheduled.length > 0 && (
+        <section className="panel task-panel">
+          <SectionHeading title="Unscheduled" />
+          <div className="day-task-list">
+            {unscheduled.map((task) => (
+              <div className="unscheduled-row" key={task.id}>
+                <span>{task.title}</span>
+                <Button onClick={() => patch(task, { due_date: day })}>
+                  Plan for this day
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {enabledTools(data).includes("team") && (
+        <TeamDaySection day={day} onOpenTeam={() => setPage("team")} />
+      )}
+      {reflect && (
+        <Modal title="Daily reflection" onClose={() => setReflect(false)}>
+          <form onSubmit={saveNotes} className="reflection-form dialog-form">
+            <div className="reflection-grid">
+              <label>
+                Today’s wins
+                <textarea
+                  rows={3}
+                  value={notes.wins}
+                  onChange={(event) =>
+                    setNotes({ ...notes, wins: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Blockers
+                <textarea
+                  rows={3}
+                  value={notes.blockers}
+                  onChange={(event) =>
+                    setNotes({ ...notes, blockers: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Lessons
+                <textarea
+                  rows={3}
+                  value={notes.lessons}
+                  onChange={(event) =>
+                    setNotes({ ...notes, lessons: event.target.value })
+                  }
+                />
+              </label>
+              <label>
+                Tomorrow’s first action
+                <textarea
+                  rows={3}
+                  value={notes.tomorrow}
+                  onChange={(event) =>
+                    setNotes({ ...notes, tomorrow: event.target.value })
+                  }
+                />
+              </label>
+            </div>
+            <div className="reflection-footer">
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving ? "Saving…" : "Save reflection"}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

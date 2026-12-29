@@ -69,23 +69,15 @@ export function IconButton({
   );
 }
 export function PageHeader({
-  eyebrow,
   title,
-  description,
   actions,
 }: {
-  eyebrow?: string;
   title: string;
-  description: string;
   actions?: ReactNode;
 }) {
   return (
     <div className="page-heading">
-      <div>
-        {eyebrow && <div className="page-eyebrow">{eyebrow}</div>}
-        <h1>{title}</h1>
-        <p>{description}</p>
-      </div>
+      <h1>{title}</h1>
       {actions && <div className="page-actions">{actions}</div>}
     </div>
   );
@@ -204,12 +196,10 @@ export function Status({ value }: { value: string }) {
 export function EmptyState({
   icon: Icon,
   title,
-  text,
   action,
 }: {
   icon: LucideIcon;
   title: string;
-  text: string;
   action?: ReactNode;
 }) {
   return (
@@ -218,7 +208,7 @@ export function EmptyState({
         <Icon size={19} strokeWidth={1.6} />
       </div>
       <strong>{title}</strong>
-      <p>{text}</p>
+
       {action}
     </div>
   );
@@ -342,7 +332,7 @@ export function MetricCard({
   iconTone?: string;
   label: string;
   value: ReactNode;
-  detail: ReactNode;
+  detail?: ReactNode;
   progress?: number;
   onClick?: () => void;
 }) {
@@ -367,7 +357,7 @@ export function MetricCard({
         {onClick && <ArrowRight className="metric-arrow" size={14} />}
       </div>
       <div className="metric-value">{value}</div>
-      <div className="metric-detail">{detail}</div>
+      {detail && <div className="metric-detail">{detail}</div>}
       {progress !== undefined && (
         <Progress
           value={progress}

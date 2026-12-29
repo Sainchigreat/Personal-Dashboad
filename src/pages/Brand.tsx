@@ -1,30 +1,18 @@
 import { useState } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  CalendarDays,
-  CheckCircle2,
-  FileText,
-  Lightbulb,
-  Link2,
-  PenLine,
-  Plus,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, CalendarDays, Lightbulb, Link2, Plus } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
 import { displayDate, weekdayNames } from "../lib/date";
 import {
   Button,
   EmptyState,
   PageHeader,
-  Pill,
   SectionHeading,
   Status,
   Tabs,
 } from "../components/UI";
 
 export default function Brand() {
-  const { data, cycle, today, openForm, update, toast } = useApp();
+  const { data, projectId, cycle, today, openForm, update, toast } = useApp();
   const [tab, setTab] = useState("all");
   const all = data.content_items
     .slice()
@@ -42,12 +30,6 @@ export default function Brand() {
   );
   const published = all.filter((item) =>
     ["Published", "Distributed"].includes(item.status),
-  );
-  const upcoming = all.filter(
-    (item) =>
-      item.planned_date &&
-      item.planned_date >= today &&
-      !["Published", "Distributed"].includes(item.status),
   );
   const cadence = cycle.course_days
     .split(",")
@@ -78,9 +60,7 @@ export default function Brand() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="WORKSTREAMS"
-        title="Personal Brand"
-        description="Capture ideas, plan posts, and track what you publish."
+        title={projectId ? "Content" : "Personal Brand"}
         actions={
           <Button
             variant="primary"
@@ -91,49 +71,10 @@ export default function Brand() {
           </Button>
         }
       />
-      <div className="content-overview">
-        <div className="content-overview-copy">
-          <span className="overline">YOUR CONTENT LIBRARY</span>
-          <h2>Ideas become impact when you share them.</h2>
-          <p>
-            Keep everything from the first spark to the finished post in one
-            place.
-          </p>
-        </div>
-        <div className="content-count">
-          <strong>{all.length}</strong>
-          <span>
-            total ideas
-            <br />& content
-          </span>
-        </div>
-        <div className="content-count">
-          <strong>{upcoming.length}</strong>
-          <span>
-            planned
-            <br />
-            upcoming
-          </span>
-        </div>
-        <div className="content-count">
-          <strong>{published.length}</strong>
-          <span>
-            recorded
-            <br />
-            as published
-          </span>
-        </div>
-        <div className="content-spark">
-          <Sparkles size={25} />
-        </div>
-      </div>
-      <div className="module-layout">
+      <div className={projectId ? "" : "module-layout"}>
         <section className="panel record-panel">
           <div className="record-panel-top">
-            <SectionHeading
-              title="Content library"
-              sub="A calendar and idea bank, together."
-            />
+            <SectionHeading title="Content library" />
             <Tabs
               selected={tab}
               onChange={setTab}
@@ -229,16 +170,7 @@ export default function Brand() {
           ) : (
             <EmptyState
               icon={Lightbulb}
-              title={
-                tab === "all"
-                  ? "Capture the next good idea"
-                  : "Nothing here just yet"
-              }
-              text={
-                tab === "all"
-                  ? "Add an idea, link it to a project or session, and give it a life beyond the draft."
-                  : "Content will appear here as it moves through your workflow."
-              }
+              title={tab === "all" ? "No ideas yet" : "No content"}
               action={
                 tab === "all" && (
                   <Button
@@ -253,55 +185,27 @@ export default function Brand() {
             />
           )}
         </section>
-        <aside className="module-aside">
-          <section className="panel side-panel">
-            <div className="side-panel-icon secondary">
-              <Sparkles size={18} />
-            </div>
-            <span className="overline">YOUR CREATIVE PERSPECTIVE</span>
-            <h2>There’s a story in the work.</h2>
-            <p>
-              Pull ideas from your projects, experiences, and conversations.
-            </p>
-            <div className="pillar-list">
-              {[
-                "Brand identity & strategy",
-                "Creative direction",
-                "AI creative workflows",
-                "Business of design",
-                "Project breakdowns",
-                "Future of creative work",
-              ].map((item, index) => (
-                <div key={item}>
-                  <span>0{index + 1}</span>
-                  {item}
-                </div>
-              ))}
-            </div>
-            <Button className="wide" onClick={() => openForm("content")}>
-              Capture an idea <Plus size={14} />
-            </Button>
-          </section>
-          <section className="panel side-panel compact-side">
-            <SectionHeading
-              title="Course content rhythm"
-              action={<CalendarDays size={17} className="muted-icon" />}
-            />
-            <div className="cadence-row">
-              <span>Publishing days</span>
-              <strong>{cadence || "Not set"}</strong>
-            </div>
-            <p className="side-small-copy">
-              A useful plan, not an automatic publishing schedule.
-            </p>
-            <button
-              className="side-link"
-              onClick={() => openForm("cycle", asRecord(cycle))}
-            >
-              Edit rhythm <ArrowRight size={14} />
-            </button>
-          </section>
-        </aside>
+        {!projectId && (
+          <aside className="module-aside">
+            <section className="panel side-panel compact-side">
+              <SectionHeading
+                title="Course content rhythm"
+                action={<CalendarDays size={17} className="muted-icon" />}
+              />
+              <div className="cadence-row">
+                <span>Publishing days</span>
+                <strong>{cadence || "Not set"}</strong>
+              </div>
+
+              <button
+                className="side-link"
+                onClick={() => openForm("cycle", asRecord(cycle))}
+              >
+                Edit rhythm <ArrowRight size={14} />
+              </button>
+            </section>
+          </aside>
+        )}
       </div>
     </div>
   );

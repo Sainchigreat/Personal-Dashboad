@@ -5,10 +5,8 @@ import {
   Flag,
   Link2,
   Plus,
-  ShieldCheck,
   Target,
   UserPlus,
-  UsersRound,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { displayDate } from "../lib/date";
@@ -53,9 +51,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
     return (
       <div className="page-wrap">
         <PageHeader
-          eyebrow="SHARED WORK"
           title="Team Workspace"
-          description="Shared goals, clear assignments, and thoughtful collaboration."
         />
         <div className="panel team-loading">Loading your team workspace…</div>
       </div>
@@ -64,9 +60,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
     return (
       <div className="page-wrap">
         <PageHeader
-          eyebrow="SHARED WORK"
           title="Team Workspace"
-          description="Shared goals and assigned work, in one place."
         />
         <div className="panel team-loading">
           <p role="alert">
@@ -234,11 +228,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
         <EmptyState
           icon={Target}
           title="No shared goals yet"
-          text={
-            manager
-              ? "Create a goal to give the team a clear outcome to work toward."
-              : "Your team will see shared goals here when they are added."
-          }
           action={
             manager ? (
               <Button
@@ -257,13 +246,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
   return (
     <div className="page-wrap team-page">
       <PageHeader
-        eyebrow="SHARED WORK"
         title="Team Workspace"
-        description={
-          manager
-            ? "Shared goals, clear assignments, and progress you can trust."
-            : "Your assignments and shared goals, together in Momentum OS."
-        }
         actions={
           manager ? (
             <>
@@ -281,15 +264,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           ) : undefined
         }
       />
-      <div className="team-privacy">
-        <ShieldCheck size={17} />
-        <span>
-          <strong>Separate by design.</strong>{" "}
-          {manager
-            ? "Only team records are shared. Your personal tasks, finances, clients and notes stay private."
-            : "You can see shared goals and your own assignments—not another person's work or private records."}
-        </span>
-      </div>
+
       {loadError && (
         <div className="form-error" role="alert">
           Team updates could not refresh: {loadError}{" "}
@@ -306,20 +281,16 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           <div>
             <strong>
               {auth.browserDemo
-                ? "Browser demo · sample team"
+                ? "Sample team"
                 : "Public sandbox · not private"}
             </strong>
-            <p>
-              {auth.browserDemo
-                ? "Try shared goals and sample assignments locally. Invitations and changes are not real or synced."
-                : "This sandbox is not private. Real invitations are available only in a private deployment."}
-            </p>
+
           </div>
           {auth.browserDemo && (
             <Button onClick={() => void switchDemo()} disabled={busy}>
               {me.role === "member"
-                ? "Back to demo owner"
-                : "Preview sample member"}
+                ? "View as owner"
+                : "View as member"}
             </Button>
           )}
         </div>
@@ -355,14 +326,12 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
               icon={Target}
               label="Shared goals"
               value={data.goals.length}
-              detail="Defined by your team"
             />
             <MetricCard
               icon={CheckSquare2}
               iconTone="secondary"
               label="My open assignments"
               value={openMine}
-              detail="Assigned to you"
             />
             {manager && (
               <MetricCard
@@ -370,7 +339,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
                 iconTone="highlight"
                 label="Awaiting my review"
                 value={toReview}
-                detail="Submitted work to review"
               />
             )}
           </div>
@@ -378,7 +346,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
             <section className="panel team-panel">
               <SectionHeading
                 title="Shared goals"
-                sub="Progress is updated deliberately by a team lead."
                 action={
                   <button
                     className="plain-action"
@@ -393,7 +360,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
             <section className="panel team-panel">
               <SectionHeading
                 title="Your assignments"
-                sub="A clear view of the work assigned to you."
                 action={
                   <button
                     className="plain-action"
@@ -434,7 +400,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
                 <EmptyState
                   icon={CheckSquare2}
                   title="Your list is clear"
-                  text="When work is assigned to you, it will appear here."
                 />
               )}
             </section>
@@ -443,11 +408,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
             <section className="panel team-panel team-activity-panel">
               <SectionHeading
                 title="Recent team activity"
-                sub={
-                  manager
-                    ? "Shared work recorded in this workspace."
-                    : "Updates to shared goals and your own assignments."
-                }
               />
               <div className="team-activity">
                 {data.activity.slice(0, 8).map((event) => (
@@ -470,7 +430,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
         <section className="panel team-panel">
           <SectionHeading
             title={manager && !mine ? "Team assignments" : "My assignments"}
-            sub="Work moves through submission and human review—never automatic approval."
             action={
               manager ? (
                 <Button onClick={() => setMine(!mine)}>
@@ -481,11 +440,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           />
           <TeamWorkList
             tasks={manager && !mine ? data.tasks : ownTasks}
-            emptyText={
-              manager && !mine
-                ? "Assign work to a team member to get started."
-                : "When a team lead assigns you work, it will appear here."
-            }
+            emptyText="No assignments"
           />
         </section>
       )}
@@ -493,7 +448,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
         <section className="panel team-panel">
           <SectionHeading
             title="Shared goals"
-            sub="Targets and progress are entered by a team lead, not guessed from tasks."
             action={
               manager ? (
                 <Button icon={Plus} onClick={() => open({ kind: "goal" })}>
@@ -510,11 +464,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           <section className="panel team-panel">
             <SectionHeading
               title="Team members"
-              sub={
-                manager
-                  ? "Manage who can access shared work."
-                  : "People in your shared workspace."
-              }
             />
             <div className="team-member-list">
               {data.members.map((person) => {
@@ -681,11 +630,6 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
                 ? "Assign team work"
                 : "Invite a team member"
           }
-          subtitle={
-            dialog.kind === "invite"
-              ? "Invite-only access to shared work."
-              : "Keep your team aligned with clear, intentional work."
-          }
           wide={dialog.kind !== "invite"}
           onClose={() => {
             if (!busy) {
@@ -697,9 +641,7 @@ export default function TeamWorkspace({ auth }: { auth: AuthStatus }) {
           {dialog.kind === "invite" && auth.previewEnabled ? (
             <div className="dialog-form team-dialog">
               <p className="team-form-help">
-                Invitations do not work in this preview. Deploy Momentum OS
-                privately over HTTPS to create real, single-use team
-                invitations.
+                Invitations are unavailable in preview.
               </p>
               <div className="modal-footer">
                 <span></span>

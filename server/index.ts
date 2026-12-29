@@ -653,8 +653,8 @@ app.post("/api/cycles/rollover", requireUser, async (req, res, next) => {
           Record<string, string | number | null>
         >;
         const insert =
-          db.prepare(`INSERT INTO tasks(id,user_id,cycle_id,project_id,session_id,carried_from_id,title,description,category,priority,status,due_date,scheduled_time,estimated_minutes,actual_minutes,sort_order,notes,created_at,updated_at)
-          VALUES (?,?,?,?,?,?,?,?,?,?,'todo',?,?,?,?,?,?,?,?)`);
+          db.prepare(`INSERT INTO tasks(id,user_id,work_id,cycle_id,project_id,session_id,carried_from_id,title,description,category,priority,status,due_date,scheduled_time,estimated_minutes,actual_minutes,sort_order,notes,created_at,updated_at)
+          VALUES (?,?,?,?,?,?,?,?,?,?,?,'todo',?,?,?,?,?,?,?,?)`);
         for (const task of tasks) {
           const first = `${data.month}-01`;
           const due =
@@ -664,6 +664,7 @@ app.post("/api/cycles/rollover", requireUser, async (req, res, next) => {
           await insert.run(
             id(),
             userId,
+            task.work_id,
             newId,
             task.project_id,
             task.session_id,
@@ -821,7 +822,7 @@ async function makeSessionPlan(
   for (const [index, title] of checklist.entries())
     await insert.run(id(), userId, sessionId, title, index, stamp, stamp);
   const insertTask = db.prepare(
-    `INSERT INTO tasks(id,user_id,cycle_id,session_id,title,category,priority,status,due_date,estimated_minutes,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,'Next Chapter','medium','todo',?,0,?,?,?)`,
+    `INSERT INTO tasks(id,user_id,work_id,cycle_id,session_id,title,category,priority,status,due_date,estimated_minutes,sort_order,created_at,updated_at) VALUES (?,?,?,?,?,?,'Next Chapter','medium','todo',?,0,?,?,?)`,
   );
   const sessionTasks = [
     "Prepare promotion",
@@ -832,6 +833,7 @@ async function makeSessionPlan(
     await insertTask.run(
       id(),
       userId,
+      (data.work_id as string | null) || null,
       (data.cycle_id as string | null) || null,
       sessionId,
       `${title}: ${String(data.title)}`,

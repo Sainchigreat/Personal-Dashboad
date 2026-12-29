@@ -1,3 +1,5 @@
+import { legacyProjects, projectData } from "../src/lib/workspace";
+import { nextMonth, todayInZone } from "../src/lib/date";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -12,6 +14,8 @@ let base: string;
 let port: number;
 let cookie = "";
 let csrf = "";
+const currentMonth = todayInZone("Africa/Lagos").slice(0, 7);
+const followingMonth = nextMonth(currentMonth);
 let cycleId = "";
 let productId = "";
 let taskId = "";
@@ -175,14 +179,14 @@ describe("private persistent workspace API", () => {
       cycle_id: cycleId,
       product_id: productId,
       amount: 14900,
-      sale_date: "2026-11-05",
+      sale_date: currentMonth + "-05",
       status: "pending",
     });
     const paid = await request("POST", "/sales", {
       cycle_id: cycleId,
       product_id: productId,
       amount: 14900,
-      sale_date: "2026-11-05",
+      sale_date: currentMonth + "-05",
       status: "paid",
     });
     expect(pending.status).toBe(201);
@@ -205,7 +209,7 @@ describe("private persistent workspace API", () => {
         await request("POST", "/sales", {
           cycle_id: cycleId,
           amount: 100,
-          sale_date: "2026-12-01",
+          sale_date: followingMonth + "-01",
           status: "paid",
         })
       ).status,
@@ -215,7 +219,7 @@ describe("private persistent workspace API", () => {
         await request("POST", "/sales", {
           cycle_id: cycleId,
           amount: 0,
-          sale_date: "2026-11-05",
+          sale_date: currentMonth + "-05",
           status: "paid",
         })
       ).status,
@@ -312,7 +316,7 @@ describe("private persistent workspace API", () => {
   it("rolls over explicitly without deleting historical records", async () => {
     const result = await request("POST", "/cycles/rollover", {
       source_cycle_id: cycleId,
-      month: "2026-12",
+      month: followingMonth,
       theme: "New month",
       objective: "Continue",
       objectives: "Do the work",
@@ -345,7 +349,7 @@ describe("private persistent workspace API", () => {
       (
         await request("POST", "/cycles/rollover", {
           source_cycle_id: cycleId,
-          month: "2026-12",
+          month: followingMonth,
           theme: "",
           objective: "",
           objectives: "",
@@ -445,5 +449,56 @@ describe("private persistent workspace API", () => {
     expect(data.sales).toHaveLength(2);
     expect(data.prospects).toHaveLength(1);
     expect(data.settings.theme).toBe("dark");
+  });
+  it("separates named projects and keeps legacy records accessible", async () => {
+    const a = await request("POST", "/work_spaces", {
+      title: "Reading circle",
+      kind: "chapter",
+    });
+    const b = await request("POST", "/work_spaces", {
+      title: "Meetups",
+      kind: "chapter",
+    });
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(201);
+    const work_id = a.body.id;
+    const session = await request("POST", "/chapter_sessions", {
+      title: "Discussion",
+      work_id,
+      session_date: currentMonth + "-06",
+    });
+    expect(session.status).toBe(201);
+    const speaker = await request("POST", "/speakers", {
+      name: "Guest",
+      workspace_id: work_id,
+      session_id: session.body.id,
+    });
+    expect(speaker.status).toBe(201);
+    expect(
+      (
+        await request("POST", "/tasks", {
+          title: "Invalid",
+          work_id: "00000000-0000-4000-8000-000000000000",
+        })
+      ).status,
+    ).toBe(400);
+    const data = (await request("GET", "/bootstrap")).body;
+    const first = projectData(data, work_id);
+    const second = projectData(data, b.body.id);
+    expect(first.tasks).toHaveLength(3);
+    expect(first.speakers[0].session_id).toBe(first.chapter_sessions[0].id);
+    expect(second.speakers).toHaveLength(0);
+    expect(second.chapter_sessions).toHaveLength(0);
+    expect(second.tasks).toHaveLength(0);
+    expect(legacyProjects(data)).toContain("chapter");
+    expect(
+      projectData(data, null).chapter_sessions.some(
+        (item) => item.id === session.body.id,
+      ),
+    ).toBe(false);
+    for (const kind of ["course", "studio", "pipeline", "brand", "blank"])
+      expect(
+        (await request("POST", "/work_spaces", { title: kind, kind })).status,
+      ).toBe(201);
   });
 });

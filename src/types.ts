@@ -1,4 +1,6 @@
 export type Page =
+  | "work"
+  | "week"
   | "command"
   | "day"
   | "course"
@@ -27,7 +29,14 @@ export type FormName =
   | "product"
   | "cycle"
   | "rollover";
+export type ProjectKind =
+  "blank" | "course" | "studio" | "chapter" | "brand" | "pipeline";
+export interface WorkSpace extends Base {
+  title: string;
+  kind: ProjectKind;
+}
 export interface Base {
+  work_id?: string | null;
   id: string;
   user_id: string;
   created_at: string;
@@ -292,7 +301,8 @@ export interface Speaker extends Base {
   reminder_dates: string;
   reminder_status: "not_sent" | "scheduled" | "sent" | "acknowledged";
   asset_requirements: string;
-  asset_approval_status: "pending" | "in_review" | "approved" | "changes_requested";
+  asset_approval_status:
+    "pending" | "in_review" | "approved" | "changes_requested";
   bio_photo_received: number;
   flyer_approved: number;
   owner_id: string | null;
@@ -305,6 +315,7 @@ export interface SpeakerFollowup extends Base {
   summary: string;
 }
 export interface Data {
+  work_spaces?: WorkSpace[];
   settings: Settings;
   cycles: Cycle[];
   products: Product[];

@@ -1,3 +1,4 @@
+import { nextMonth, todayInZone } from "../src/lib/date";
 // End-to-end acceptance test for the async PostgreSQL conversion.
 // `pg` is mocked with a real PostgreSQL engine (PGlite, WASM, no network) so
 // the actual Express routes, SQL translation, transactions and persistence are
@@ -36,6 +37,7 @@ vi.mock("pg", async () => {
     .join("\n");
   await engine.exec(ddl);
   await engine.exec(goalDdl);
+  await engine.exec(readFileSync(resolve(process.cwd(), "supabase/migrations/20261229000100_project_tools.sql"),"utf8"));
   state.engine = engine;
   class Pool {
     async query(sql: string, params: unknown[] = []) {
@@ -61,6 +63,8 @@ let httpServer: Server;
 let base = "";
 let cookie = "";
 let csrf = "";
+const currentMonth = todayInZone("Africa/Lagos").slice(0,7);
+const followingMonth = nextMonth(currentMonth);
 let cycleId = "";
 let taskId = "";
 
@@ -154,7 +158,7 @@ describe("async Express API on PostgreSQL", () => {
     expect(first.status).toBe(200);
     cycleId = first.body.cycles[0].id;
     expect(first.body.cycles[0]).toMatchObject({
-      month: "2026-11",
+      month: currentMonth,
       sales_target: 0,
       revenue_target: 0,
       outreach_target: 0,
@@ -197,7 +201,10 @@ describe("async Express API on PostgreSQL", () => {
   });
 
   it("creates Next Chapter checklists and tasks atomically", async () => {
+    const series = await request("POST","/work_spaces",{title:"Conversations",kind:"chapter"});
+    expect(series.status).toBe(201);
     const session = await request("POST", "/chapter_sessions", {
+      work_id:series.body.id,
       cycle_id: cycleId,
       title: "Future of creativity",
       session_date: "2026-11-06",
@@ -220,7 +227,7 @@ describe("async Express API on PostgreSQL", () => {
   it("rolls the cycle over atomically and carries eligible tasks once", async () => {
     const result = await request("POST", "/cycles/rollover", {
       source_cycle_id: cycleId,
-      month: "2026-12",
+      month: followingMonth,
       theme: "New month",
       objective: "Continue",
       objectives: "Do the work",
@@ -241,12 +248,12 @@ describe("async Express API on PostgreSQL", () => {
     ).toBe(1);
     expect(
       await count(
-        "select count(*)::int as count from momentum_os.cycles where month='2026-12'",
+        "select count(*)::int as count from momentum_os.cycles where month=$1", [followingMonth],
       ),
     ).toBe(1);
     const duplicate = await request("POST", "/cycles/rollover", {
       source_cycle_id: cycleId,
-      month: "2026-12",
+      month: followingMonth,
       theme: "New month",
       objective: "Continue",
       objectives: "Do the work",

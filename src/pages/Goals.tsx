@@ -1,17 +1,21 @@
-import { useMemo, useState, type FormEvent } from "react";
-import { addDays, displayDate, displayMonth, weekStart } from "../lib/date";
-import { useApp } from "../lib/store";
-import { Button, IconButton, PageHeader, SectionHeading } from "../components/UI";
+import { useState, type FormEvent } from "react";
+import { addDays, displayDate, weekStart } from "../lib/date";
+import { asRecord, useApp } from "../lib/store";
+import { enabledTools, projectData } from "../lib/workspace";
+import { dayTasks } from "../lib/metrics";
 import {
-  CalendarDays,
+  Button,
+  Checkbox,
+  IconButton,
+  Modal,
+  PageHeader,
+} from "../components/UI";
+import {
   ChevronLeft,
   ChevronRight,
-  ChevronDown,
-  ChevronUp,
-  Target,
   Plus,
-  Archive,
-  Link2,
+  Target,
+  CalendarDays,
   ArrowRight,
 } from "lucide-react";
 import {
@@ -22,520 +26,537 @@ import {
   weeklyGoalsFor,
   type GoalSource,
 } from "../lib/goalProgress";
-import type { MonthlyGoal, WeeklyGoal } from "../types";
+import type { MonthlyGoal, WeeklyGoal, Page } from "../types";
 
-const SOURCES: GoalSource[] = [
-  "manual",
-  "tasks",
-  "sales",
-  "revenue",
-  "publishing",
-  "outreach",
-  "projects",
-];
+type Goal = MonthlyGoal | WeeklyGoal;
+type Editor = {
+  goal?: Goal;
+  week?: string;
+  parent?: string;
+  projectId?: string;
+};
+const dateLabel = (date: string) =>
+  displayDate(date, { month: "short", day: "numeric", year: "numeric" });
 
-function monthBounds(day: string) {
-  const month = day.slice(0, 7);
-  const [y, m] = month.split("-").map(Number);
-  const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  return {
-    start: `${month}-01`,
-    end: `${month}-${String(last).padStart(2, "0")}`,
-  };
-}
-
-export default function Goals() {
-  const { data, today, create, update, toast, setPage } = useApp();
-  const [week, setWeek] = useState(weekStart(today));
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [newMonthly, setNewMonthly] = useState("");
-  const [newWeekly, setNewWeekly] = useState("");
+function GoalEditor({ editor, close }: { editor: Editor; close: () => void }) {
+  const { data, create, update, today } = useApp();
+  const { week, goal } = editor;
+  const weekly = goal && "outcome" in goal ? goal : undefined;
+  const long = goal && "title" in goal ? goal : undefined;
   const [busy, setBusy] = useState(false);
-  const end = addDays(week, 6);
-  const bounds = monthBounds(week);
-
-  const monthly = useMemo(
-    () => data.monthly_goals.filter((g) => g.status !== "archived"),
-    [data.monthly_goals],
+  const [error, setError] = useState("");
+  const [source, setSource] = useState<GoalSource>(goal?.source ?? "manual");
+  const [start, setStart] = useState(long ? (long.start_date ?? "") : today);
+  const parents = data.monthly_goals.filter(
+    (g) => g.status !== "archived" || g.id === weekly?.monthly_goal_id,
   );
-  const weekly = useMemo(
-    () =>
-      data.weekly_goals.filter(
-        (g) => g.week_start === week && g.status !== "archived",
-      ),
-    [data.weekly_goals, week],
+  const projectKind = data.work_spaces?.find(
+    (p) => p.id === (editor.projectId ?? goal?.workspace_id),
+  )?.kind;
+  const tools = enabledTools(data);
+  const sourceTools: Partial<Record<GoalSource, Page>> = {
+    sales: "course",
+    revenue: "course",
+    publishing: "brand",
+    outreach: "pipeline",
+    projects: "studio",
+  };
+  const sources = (Object.keys(SOURCE_LABELS) as GoalSource[]).filter(
+    (s) =>
+      s === goal?.source ||
+      ["manual", "tasks"].includes(s) ||
+      (projectKind
+        ? sourceTools[s] === projectKind
+        : tools.includes("command") ||
+          tools.includes(sourceTools[s] ?? "command")),
   );
-  const weekTasks = useMemo(
-    () => data.tasks.filter((t) => t.due_date && t.due_date >= week && t.due_date <= end),
-    [data.tasks, week, end],
-  );
-  const unlinkedTasks = useMemo(
-    () => weekTasks.filter((t) => !t.weekly_goal_id),
-    [weekTasks],
-  );
-
-  async function run(action: () => Promise<unknown>, ok: string) {
+  async function run(action: () => Promise<unknown>) {
     setBusy(true);
+    setError("");
     try {
       await action();
-      toast(ok);
+      close();
     } catch (e) {
-      toast(e instanceof Error ? e.message : "Unable to save.", "error");
+      setError(e instanceof Error ? e.message : "Could not save goal.");
     } finally {
       setBusy(false);
     }
   }
-
-  async function addMonthly(event: FormEvent) {
+  function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const title = newMonthly.trim();
-    if (!title) return;
-    await run(
-      () =>
-        create("monthly_goals", {
-          title,
-          metric_type: "outcome",
-          source: "manual",
-          target: 1,
-          unit: "outcomes",
-          start_date: bounds.start,
-          end_date: bounds.end,
-          status: "active",
-          notes: "",
-        }),
-      "Monthly goal created.",
+    const fields = new FormData(event.currentTarget);
+    const value = (key: string) => String(fields.get(key) ?? "").trim();
+    const title = value("title");
+    if (!title) return setError("Enter a goal.");
+    const progress = Number(value("progress"));
+    const details = {
+      source,
+      target: Number(value("target")),
+      unit: value("unit"),
+      notes: value("notes"),
+    };
+    if (week) {
+      const body = {
+        ...details,
+        workspace_id:
+          parents.find((p) => p.id === value("parent"))?.workspace_id ??
+          weekly?.workspace_id ??
+          editor.projectId ??
+          "personal",
+        outcome: title,
+        monthly_goal_id: value("parent") || null,
+        current: progress,
+      };
+      return run(() =>
+        weekly
+          ? update("weekly_goals", weekly.id, body)
+          : create("weekly_goals", {
+              ...body,
+              week_start: week,
+              week_end: addDays(week, 6),
+              priority: "medium",
+              status: "active",
+              visibility: "private",
+            }),
+      );
+    }
+    const body = {
+      ...details,
+      workspace_id: long?.workspace_id ?? editor.projectId ?? "personal",
+      title,
+      baseline: progress,
+      start_date: start || null,
+      end_date: value("deadline") || null,
+    };
+    return run(() =>
+      long
+        ? update("monthly_goals", long.id, body)
+        : create("monthly_goals", {
+            ...body,
+            metric_type: "outcome",
+            status: "active",
+          }),
     );
-    setNewMonthly("");
   }
-
-  async function addWeekly(event: FormEvent, monthlyGoalId: string) {
-    event.preventDefault();
-    const outcome = newWeekly.trim();
-    if (!outcome) return;
-    await run(
-      () =>
-        create("weekly_goals", {
-          monthly_goal_id: monthlyGoalId,
-          week_start: week,
-          week_end: end,
-          outcome,
-          target: 1,
-          unit: "outcomes",
-          current: 0,
-          source: "manual",
-          priority: "medium",
-          status: "active",
-          visibility: "private",
-          notes: "",
-        }),
-      "Weekly goal created.",
-    );
-    setNewWeekly("");
-    setExpanded((prev) => new Set(prev).add(monthlyGoalId));
-  }
-
-  function toggle(id: string) {
-    setExpanded((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  async function carryForward(goal: WeeklyGoal) {
-    // Explicit user confirmation only. Nothing is carried automatically.
-    const nextWeek = addDays(week, 7);
-    const nextEnd = addDays(nextWeek, 6);
+  function carry(goal: WeeklyGoal) {
+    const next = addDays(goal.week_start, 7);
     if (
       !window.confirm(
-        `Carry "${goal.outcome}" to ${nextWeek}? The original will be marked carried and no tasks will be duplicated.`,
+        "Carry this goal to next week? Tasks stay on their original dates.",
       )
     )
       return;
-    await run(async () => {
+    run(async () => {
+      const {
+        monthly_goal_id,
+        outcome,
+        target,
+        unit,
+        source,
+        priority,
+        visibility,
+        notes,
+      } = goal;
       await create("weekly_goals", {
-        monthly_goal_id: goal.monthly_goal_id,
-        week_start: nextWeek,
-        week_end: nextEnd,
-        outcome: goal.outcome,
-        target: goal.target,
-        unit: goal.unit,
+        workspace_id: goal.workspace_id,
+        monthly_goal_id,
+        week_start: next,
+        week_end: addDays(next, 6),
+        outcome,
+        target,
+        unit,
         current: 0,
-        source: goal.source,
-        priority: goal.priority,
+        source,
+        priority,
         status: "active",
-        visibility: goal.visibility,
-        notes: `Explicitly carried from week ${goal.week_start}. ${goal.notes}`.trim(),
+        visibility,
+        notes,
       });
       await update("weekly_goals", goal.id, { status: "carried" });
-    }, "Weekly goal carried forward.");
+    });
   }
-
-  async function linkTask(taskId: string, goalId: string) {
-    if (!taskId) return;
-    await run(
-      () => update("tasks", taskId, { weekly_goal_id: goalId }),
-      "Task linked to this weekly goal.",
-    );
-  }
-
-  const renderProgress = (goal: MonthlyGoal | WeeklyGoal, linkedIds: string[]) => {
-    const p = goalProgress(data, asGoalLike(goal), linkedIds);
-    const pct = p.denominator
-      ? Math.min(100, Math.round((p.numerator / p.denominator) * 100))
-      : 0;
-    return (
-      <div className="goal-progress">
-        <div className="goal-progress-bar">
-          <div style={{ width: `${pct}%` }} />
-        </div>
-        <div className="goal-progress-meta">
-          <strong>
-            {p.numerator} / {p.denominator} {p.unit}
-          </strong>
-          <span>
-            {pct}% · {p.period.start} → {p.period.end}
-          </span>
-        </div>
-        <small className="goal-source">
-          Source of truth: {p.sourceLabel}. {p.detail}
-        </small>
-      </div>
-    );
-  };
-
-  const renderWeekly = (goal: WeeklyGoal, nested = false) => {
-    const linked = linkedTasks(data, goal.id);
-    const p = goalProgress(data, asGoalLike(goal), linked.map((t) => t.id));
-    return (
-      <div key={goal.id} className={nested ? "goal-card nested" : "goal-card"}>
-        <div className="goal-card-head">
-          <div>
-            <span className="goal-eyebrow">
-              {goal.visibility === "team" ? "SHARED WITH TEAM" : "WEEKLY GOAL"}
-            </span>
-            <strong>{goal.outcome}</strong>
-          </div>
-          <div className="goal-actions">
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Carry to next week"
-              title="Carry to next week (explicit)"
-              disabled={busy}
-              onClick={() => carryForward(goal)}
-            >
-              <ArrowRight size={16} />
-            </button>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Archive weekly goal"
-              title="Archive"
-              disabled={busy}
-              onClick={() =>
-                run(
-                  () => update("weekly_goals", goal.id, { status: "archived" }),
-                  "Weekly goal archived.",
-                )
-              }
-            >
-              <Archive size={16} />
-            </button>
-          </div>
-        </div>
-
-        <form
-          className="goal-edit"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const form = new FormData(event.currentTarget);
-            run(
-              () =>
-                update("weekly_goals", goal.id, {
-                  outcome: String(form.get("outcome") || goal.outcome),
-                  target: Math.max(1, Number(form.get("target") || goal.target)),
-                  unit: String(form.get("unit") || goal.unit),
-                  source: String(form.get("source") || goal.source),
-                  current: Math.max(0, Number(form.get("current") || 0)),
-                  notes: String(form.get("notes") || ""),
-                }),
-              "Weekly goal saved.",
-            );
-          }}
-        >
-          <label>
-            Outcome
-            <input name="outcome" defaultValue={goal.outcome} />
+  return (
+    <Modal
+      title={goal ? "Edit goal" : week ? "New weekly goal" : "New goal"}
+      onClose={close}
+    >
+      <form className="dialog-form" onSubmit={submit}>
+        <div className="form-grid">
+          <label className="field-full">
+            Goal
+            <input
+              name="title"
+              autoFocus
+              required
+              defaultValue={weekly?.outcome ?? long?.title}
+            />
           </label>
-          <div className="goal-grid">
+          {week ? (
+            parents.length > 0 && (
+              <label className="field-full">
+                Part of
+                <select
+                  name="parent"
+                  defaultValue={weekly?.monthly_goal_id ?? editor.parent ?? ""}
+                >
+                  <option value="">None</option>
+                  {parents.map((g) => (
+                    <option value={g.id} key={g.id}>
+                      {g.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )
+          ) : (
+            <>
+              <label>
+                Start
+                <input
+                  type="date"
+                  value={start}
+                  onChange={(e) => setStart(e.target.value)}
+                />
+              </label>
+              <label>
+                Deadline
+                <input
+                  name="deadline"
+                  type="date"
+                  min={start}
+                  defaultValue={long?.end_date ?? ""}
+                />
+              </label>
+            </>
+          )}
+        </div>
+        <details className="plan-details">
+          <summary>Progress and notes</summary>
+          <div className="form-grid">
+            <label>
+              Track
+              <select
+                value={source}
+                onChange={(e) => setSource(e.target.value as GoalSource)}
+              >
+                {sources.map((s) => (
+                  <option value={s} key={s}>
+                    {SOURCE_LABELS[s]}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label>
               Target
-              <input name="target" type="number" min="1" defaultValue={goal.target} />
+              <input
+                name="target"
+                type="number"
+                step="any"
+                min="0"
+                required
+                defaultValue={goal?.target ?? 1}
+              />
             </label>
             <label>
               Unit
-              <input name="unit" defaultValue={goal.unit} />
+              <input name="unit" defaultValue={goal?.unit ?? "outcomes"} />
             </label>
-            <label>
-              Source of truth
-              <select name="source" defaultValue={goal.source}>
-                {SOURCES.map((source) => (
-                  <option key={source} value={source}>
-                    {SOURCE_LABELS[source]}
-                  </option>
-                ))}
-              </select>
+            <label hidden={source !== "manual"}>
+              Current
+              <input
+                name="progress"
+                type="number"
+                step="any"
+                min="0"
+                defaultValue={weekly?.current ?? long?.baseline ?? 0}
+              />
+            </label>
+            <label className="field-full">
+              Notes
+              <textarea name="notes" defaultValue={goal?.notes} />
             </label>
           </div>
-          <label>
-            Manual adjustment (used only for manual goals; saved with notes + updated_at)
-            <input name="current" type="number" min="0" defaultValue={goal.current} />
-          </label>
-          <label>
-            Notes / adjustment reason
-            <textarea name="notes" rows={2} defaultValue={goal.notes} />
-          </label>
-          <Button type="submit" variant="secondary" disabled={busy}>
-            Save weekly goal
-          </Button>
-        </form>
-
-        {renderProgress(goal, linked.map((t) => t.id))}
-
-        <div className="goal-links">
-          <span className="goal-eyebrow">
-            <Link2 size={12} /> LINKED DAILY DELIVERABLES ({linked.length})
-          </span>
-          {linked.length ? (
-            <ul>
-              {linked.map((task) => (
-                <li key={task.id}>
-                  <span>{task.title}</span>
-                  <small>{task.status === "done" ? "completed" : task.status}</small>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">
-              No tasks linked yet. Completing a linked task only counts for goals
-              whose source is “Linked completed tasks”.
-            </p>
-          )}
-          {unlinkedTasks.length > 0 && (
-            <label className="goal-link-select">
-              Link an existing task for this week
-              <select
-                defaultValue=""
-                disabled={busy}
-                onChange={(event) => linkTask(event.target.value, goal.id)}
-              >
-                <option value="">Select a task…</option>
-                {unlinkedTasks.map((task) => (
-                  <option key={task.id} value={task.id}>
-                    {task.title} · {task.status}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {p.recordIds.length > 0 && (
-            <small className="muted">
-              {p.recordIds.length} authoritative record(s) counted; each de-duplicated
-              by id.
-            </small>
-          )}
-        </div>
-      </div>
-    );
-  };
-
-  return (
-    <div className="page-wrap">
-      <PageHeader
-        eyebrow="PLANNING"
-        title="Goals"
-        description="Connect monthly goals to weekly targets and daily tasks."
-      />
-
-      <div className="day-toolbar review-toolbar">
-        <div className="day-date">
-          <span className="day-date-icon">
-            <CalendarDays size={18} />
-          </span>
-          <div>
-            <strong>
-              {week === weekStart(today) ? "This week" : "Selected week"}
-            </strong>
-            <span>
-              {displayDate(week, { month: "short", day: "numeric" })} –{" "}
-              {displayDate(end, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </span>
-          </div>
-        </div>
-        <div className="day-nav">
-          <IconButton
-            icon={ChevronLeft}
-            label="Previous week"
-            onClick={() => setWeek(addDays(week, -7))}
-          />
-          <button onClick={() => setWeek(weekStart(today))}>This week</button>
-          <IconButton
-            icon={ChevronRight}
-            label="Next week"
-            onClick={() => setWeek(addDays(week, 7))}
-          />
-        </div>
-      </div>
-
-      <section className="review-intro">
-        <div>
-          <span className="overline">{displayMonth(bounds.start.slice(0, 7))}</span>
-          <h2>
-            {monthly.length} monthly · {weekly.length} weekly goals
-          </h2>
-          <p>
-            {displayDate(week)} – {displayDate(end)} · Only goals you mark “Shared with team” are visible to your team.
-          </p>
-        </div>
-        <span className="review-intro-icon">
-          <Target size={24} />
-        </span>
-      </section>
-
-      {monthly.length === 0 && (
-        <div className="panel goal-empty">
-          <SectionHeading
-            title="Start with one monthly outcome"
-            sub="Choose a specific result you can measure by the end of the month."
-          />
-          <form onSubmit={addMonthly} className="goal-create">
-            <input
-              aria-label="First monthly goal"
-              placeholder="e.g. Publish consistently this month"
-              value={newMonthly}
-              onChange={(e) => setNewMonthly(e.target.value)}
-            />
-            <Button type="submit" variant="primary" icon={Plus} disabled={busy}>
-              Create monthly goal
-            </Button>
-          </form>
-          <button
+        </details>
+        {weekly?.status === "active" && (
+          <Button
             type="button"
-            className="goal-empty-link"
-            onClick={() => setPage("day")}
+            icon={ArrowRight}
+            disabled={busy}
+            onClick={() => carry(weekly)}
           >
-            Go to My Day to plan daily deliverables →
-          </button>
-        </div>
-      )}
-
-      {monthly.length > 0 && (
-        <form className="goal-create panel" onSubmit={addMonthly}>
-          <input
-            aria-label="New monthly goal"
-            placeholder="Add another monthly goal…"
-            value={newMonthly}
-            onChange={(e) => setNewMonthly(e.target.value)}
-          />
-          <Button type="submit" variant="secondary" icon={Plus} disabled={busy}>
-            Add monthly goal
+            Carry to next week
           </Button>
-        </form>
-      )}
-
-      {monthly.map((goal) => {
-        const children = weeklyGoalsFor(data, goal.id);
-        const isOpen = expanded.has(goal.id);
-        return (
-          <section key={goal.id} className="panel goal-monthly">
-            <div className="goal-card-head">
-              <div>
-                <span className="goal-eyebrow">
-                  MONTHLY GOAL · {goal.metric_type.toUpperCase()}
-                </span>
-                <strong>{goal.title}</strong>
-                <small className="muted">
-                  {goal.start_date || "—"} → {goal.end_date || "—"} ·{" "}
-                  {children.length} linked weekly goal(s)
-                </small>
-              </div>
-              <div className="goal-actions">
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label={isOpen ? "Collapse weekly goals" : "Expand weekly goals"}
-                  onClick={() => toggle(goal.id)}
-                >
-                  {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </button>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Archive monthly goal"
-                  disabled={busy}
-                  onClick={() =>
-                    run(
-                      () => update("monthly_goals", goal.id, { status: "archived" }),
-                      "Monthly goal archived.",
-                    )
-                  }
-                >
-                  <Archive size={16} />
-                </button>
-              </div>
-            </div>
-            {goal.description && <p className="muted">{goal.description}</p>}
-            {renderProgress(goal, [])}
-            {isOpen && (
-              <div className="goal-children">
-                {children.length ? (
-                  children.map((child) => renderWeekly(child, true))
-                ) : (
-                  <p className="muted">
-                    No weekly goals yet for this monthly outcome.
-                  </p>
-                )}
-                <form className="goal-create" onSubmit={(e) => addWeekly(e, goal.id)}>
-                  <input
-                    aria-label="New weekly outcome"
-                    placeholder="Add a weekly outcome…"
-                    value={newWeekly}
-                    onChange={(e) => setNewWeekly(e.target.value)}
-                  />
-                  <Button type="submit" variant="secondary" icon={Plus} disabled={busy}>
-                    Add weekly goal
-                  </Button>
-                </form>
-              </div>
-            )}
-          </section>
-        );
-      })}
-
-      {weekly.length > 0 && (
-        <section className="panel">
-          <SectionHeading
-            title={`This week's deliverables (${week})`}
-            sub="Weekly goals are shown above under their monthly parent as well. Tasks can stay unlinked for ad hoc work."
-          />
-          {weekly
-            .filter((goal) => !monthly.some((m) => weeklyGoalsFor(data, m.id).some((w) => w.id === goal.id)))
-            .map((goal) => renderWeekly(goal))}
-          {weekly.every((goal) =>
-            monthly.some((m) => weeklyGoalsFor(data, m.id).some((w) => w.id === goal.id)),
-          ) && (
-            <p className="muted">
-              All of this week's goals are linked to a monthly outcome above.
-            </p>
+        )}
+        {error && (
+          <div className="form-error" role="alert">
+            {error}
+          </div>
+        )}
+        <div className="modal-footer">
+          {goal ? (
+            <Button
+              type="button"
+              variant="danger"
+              disabled={busy}
+              onClick={() =>
+                run(() =>
+                  update(week ? "weekly_goals" : "monthly_goals", goal.id, {
+                    status: "archived",
+                  }),
+                )
+              }
+            >
+              Archive
+            </Button>
+          ) : (
+            <span />
           )}
+          <Button type="submit" variant="primary" disabled={busy}>
+            {goal ? "Save" : "Add goal"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+function GoalRow({ goal, edit }: { goal: Goal; edit: (e: Editor) => void }) {
+  const { data, update, toast, openForm, today } = useApp();
+  const weekly = "outcome" in goal;
+  const title = weekly ? goal.outcome : goal.title;
+  const done = goal.status === "completed";
+  const children = weekly
+    ? []
+    : weeklyGoalsFor(data, goal.id).filter((g) => g.status !== "archived");
+  const tasks = weekly
+    ? linkedTasks(data, goal.id)
+    : children.flatMap((g) => linkedTasks(data, g.id));
+  const project = data.work_spaces?.find((p) => p.id === goal.workspace_id);
+  const p = goalProgress(
+    project ? projectData(data, project.id) : data,
+    asGoalLike(goal),
+    tasks.map((t) => t.id),
+  );
+  const manual = goal.source === "manual" && goal.target === 1;
+  const parent =
+    weekly && data.monthly_goals.find((g) => g.id === goal.monthly_goal_id);
+  const week = weekly ? goal.week_start : undefined;
+  async function toggle() {
+    try {
+      const progress = manual
+        ? { [weekly ? "current" : "baseline"]: done ? 0 : 1 }
+        : {};
+      await update(weekly ? "weekly_goals" : "monthly_goals", goal.id, {
+        ...progress,
+        status: done ? "active" : "completed",
+      });
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Unable to save.", "error");
+    }
+  }
+  return (
+    <div className="goal-entry">
+      <div className="plan-row">
+        {goal.status === "carried" ? (
+          <ArrowRight size={16} />
+        ) : (
+          <Checkbox
+            checked={done}
+            label={(done ? "Reopen " : "Complete ") + title}
+            onChange={toggle}
+          />
+        )}
+        <button className="plan-title" onClick={() => edit({ goal, week })}>
+          <span className={done ? "struck" : ""}>{title}</span>
+          {!weekly && project && <small>{project.title}</small>}
+          {parent && <small>{parent.title}</small>}
+          {weekly && goal.visibility === "team" && <small>Team</small>}
+        </button>
+        {!manual && (
+          <span>
+            {p.unit === "₦" ? "₦" : ""}
+            {p.numerator.toLocaleString()} / {p.unit === "₦" ? "₦" : ""}
+            {p.denominator.toLocaleString()} {p.unit === "₦" ? "" : p.unit}
+          </span>
+        )}
+        {!weekly && goal.end_date && <time>{dateLabel(goal.end_date)}</time>}
+        {!done && goal.status !== "carried" && (
+          <IconButton
+            icon={Plus}
+            label={(weekly ? "Add task to " : "Add weekly goal to ") + title}
+            onClick={() =>
+              weekly
+                ? openForm("task", undefined, {
+                    weekly_goal_id: goal.id,
+                    work_id: project?.id ?? "",
+                    due_date: weekStart(today) === week ? today : week,
+                  })
+                : edit({
+                    week: weekStart(today),
+                    parent: goal.id,
+                    projectId: goal.workspace_id,
+                  })
+            }
+          />
+        )}
+      </div>
+      {weekly
+        ? tasks.map((t) => (
+            <button
+              key={t.id}
+              className="linked-item"
+              onClick={() => openForm("task", asRecord(t))}
+            >
+              <span className={t.status === "done" ? "struck" : ""}>
+                {t.title}
+              </span>
+              {displayDate(t.due_date)}
+            </button>
+          ))
+        : children.map((g) => (
+            <button
+              key={g.id}
+              className="linked-item"
+              onClick={() => edit({ goal: g, week: g.week_start })}
+            >
+              <span className={g.status === "completed" ? "struck" : ""}>
+                {g.outcome}
+              </span>
+              {displayDate(g.week_start)} – {displayDate(g.week_end)}
+            </button>
+          ))}
+    </div>
+  );
+}
+
+export default function Goals({ projectId }: { projectId?: string }) {
+  const { data } = useApp();
+  const [editor, edit] = useState<Editor>();
+  const goals = data.monthly_goals.filter(
+    (g) =>
+      g.status !== "archived" && (!projectId || g.workspace_id === projectId),
+  );
+  return (
+    <div className="page-wrap planner">
+      <PageHeader
+        title="Goals"
+        actions={
+          <Button
+            variant="primary"
+            icon={Plus}
+            onClick={() => edit({ projectId })}
+          >
+            New goal
+          </Button>
+        }
+      />
+      <section className="panel plan-list">
+        {goals.length ? (
+          goals.map((goal) => <GoalRow key={goal.id} goal={goal} edit={edit} />)
+        ) : (
+          <div className="plan-empty">
+            <Target size={30} strokeWidth={1.5} />
+            No goals yet
+          </div>
+        )}
+      </section>
+      {editor && <GoalEditor editor={editor} close={() => edit(undefined)} />}
+    </div>
+  );
+}
+
+export function Week() {
+  const { today, data, openForm, update, toast } = useApp();
+  const [week, setWeek] = useState(weekStart(today));
+  const [editor, edit] = useState<Editor>();
+  const goals = data.weekly_goals.filter(
+    (g) => g.week_start === week && g.status !== "archived",
+  );
+  return (
+    <div className="page-wrap planner">
+      <PageHeader
+        title="Week"
+        actions={
+          <Button icon={Plus} variant="primary" onClick={() => edit({ week })}>
+            Weekly goal
+          </Button>
+        }
+      />
+      <div className="plan-head">
+        <CalendarDays size={18} />
+        <h2>
+          {displayDate(week)} – {dateLabel(addDays(week, 6))}
+        </h2>
+        <IconButton
+          icon={ChevronLeft}
+          label="Previous week"
+          onClick={() => setWeek(addDays(week, -7))}
+        />
+        <button
+          className="plain-action"
+          onClick={() => setWeek(weekStart(today))}
+        >
+          This week
+        </button>
+        <IconButton
+          icon={ChevronRight}
+          label="Next week"
+          onClick={() => setWeek(addDays(week, 7))}
+        />
+      </div>
+      {goals.length > 0 && (
+        <section className="panel plan-list">
+          {goals.map((g) => (
+            <GoalRow key={g.id} goal={g} edit={edit} />
+          ))}
         </section>
       )}
+      <section className="panel week-list">
+        {Array.from({ length: 7 }, (_, i) => {
+          const day = addDays(week, i);
+          const label = displayDate(day, { weekday: "long" });
+          const tasks = dayTasks(data, day);
+          return (
+            <div key={day} className="week-line">
+              <h3 className={day === today ? "is-today" : ""}>
+                {label} <time>{Number(day.slice(-2))}</time>
+              </h3>
+              <div>
+                {tasks.map((t) => (
+                  <div key={t.id} className="plan-row">
+                    <Checkbox
+                      checked={t.status === "done"}
+                      label={
+                        (t.status === "done" ? "Reopen " : "Complete ") +
+                        t.title
+                      }
+                      onChange={() =>
+                        update("tasks", t.id, {
+                          status: t.status === "done" ? "todo" : "done",
+                        }).catch((e) => toast(e.message, "error"))
+                      }
+                    />
+                    <button
+                      className="plan-title"
+                      onClick={() => openForm("task", asRecord(t))}
+                    >
+                      <span className={t.status === "done" ? "struck" : ""}>
+                        {t.title}
+                      </span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <IconButton
+                icon={Plus}
+                label={"Add task for " + label}
+                onClick={() => openForm("task", undefined, { due_date: day })}
+              />
+            </div>
+          );
+        })}
+      </section>
+      {editor && <GoalEditor editor={editor} close={() => edit(undefined)} />}
     </div>
   );
 }

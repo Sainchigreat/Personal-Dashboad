@@ -12,21 +12,20 @@ import {
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
 import { displayDate } from "../lib/date";
-import { currency, cycleMetrics, percentage } from "../lib/metrics";
+import { cycleMetrics, percentage } from "../lib/metrics";
 import {
   Button,
   EmptyState,
   MetricCard,
   PageHeader,
   Pill,
-  Progress,
   SectionHeading,
   Status,
   Tabs,
 } from "../components/UI";
 
 export default function Pipeline() {
-  const { data, cycle, today, openForm } = useApp();
+  const { data, projectId, cycle, today, openForm } = useApp();
   const [tab, setTab] = useState("prospects");
   const [query, setQuery] = useState("");
   const metrics = cycleMetrics(data, cycle, today);
@@ -47,9 +46,7 @@ export default function Pipeline() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="WORKSTREAMS"
         title="Client Pipeline"
-        description="Manage prospects, log outreach, and follow up with clients."
         actions={
           <>
             <Button icon={Plus} onClick={() => openForm("prospect")}>
@@ -71,7 +68,6 @@ export default function Pipeline() {
           iconTone="accent"
           label="Researched today"
           value={metrics.researched}
-          detail="Prospects marked researched"
         />
         <MetricCard
           icon={Send}
@@ -80,34 +76,34 @@ export default function Pipeline() {
           value={
             <>
               {metrics.outreach}
-              <span> / {cycle.outreach_target}</span>
+              {!projectId && cycle.outreach_target > 0 && (
+                <span> / {cycle.outreach_target}</span>
+              )}
             </>
           }
-          detail="Actual outreach actions"
-          progress={percentage(metrics.outreach, cycle.outreach_target)}
+          progress={
+            !projectId && cycle.outreach_target
+              ? percentage(metrics.outreach, cycle.outreach_target)
+              : undefined
+          }
         />
         <MetricCard
           icon={CalendarClock}
           iconTone="highlight"
           label="Follow-ups due"
           value={followups.length}
-          detail="Today or earlier"
         />
         <MetricCard
           icon={UsersRound}
           iconTone="gold"
           label="Prospects"
           value={data.prospects.length}
-          detail="In your relationship database"
         />
       </div>
       <div className="module-layout">
         <section className="panel record-panel">
           <div className="record-panel-top">
-            <SectionHeading
-              title="Your pipeline"
-              sub="Keep every relationship moving with intention."
-            />
+            <SectionHeading title="Your pipeline" />
             <Tabs
               selected={tab}
               onChange={setTab}
@@ -191,11 +187,6 @@ export default function Pipeline() {
                       ? "No prospects found"
                       : "Your next relationship starts here"
                   }
-                  text={
-                    query
-                      ? "Try a different search."
-                      : "Add a prospect, then record research and outreach as separate actions."
-                  }
                   action={
                     !query && (
                       <Button
@@ -251,7 +242,6 @@ export default function Pipeline() {
               <EmptyState
                 icon={MessageSquareText}
                 title="No interactions logged yet"
-                text="When you make contact, record it here so your outreach reflects real activity."
                 action={
                   <Button
                     variant="ghost"
@@ -292,7 +282,6 @@ export default function Pipeline() {
               <EmptyState
                 icon={BriefcaseBusiness}
                 title="A separate space for opportunities"
-                text="Keep applications and their next steps alongside your client pipeline."
                 action={
                   <Button
                     variant="ghost"
@@ -307,26 +296,6 @@ export default function Pipeline() {
         </section>
         <aside className="module-aside">
           <section className="panel side-panel">
-            <div className="side-panel-icon secondary">
-              <Send size={18} />
-            </div>
-            <span className="overline">TODAY’S OUTREACH</span>
-            <h2>Make meaningful connections.</h2>
-            <p>Research builds context. Outreach starts the conversation.</p>
-            <div className="side-target">
-              <span>Outreach actions</span>
-              <strong>
-                {metrics.outreach} / {cycle.outreach_target}
-              </strong>
-            </div>
-            <Progress
-              value={percentage(metrics.outreach, cycle.outreach_target)}
-              color="secondary"
-            />
-            <div className="side-counter">
-              <span>Researched separately</span>
-              <strong>{metrics.researched}</strong>
-            </div>
             <Button className="wide" onClick={() => openForm("interaction")}>
               Log an interaction <ArrowRight size={14} />
             </Button>
@@ -334,7 +303,6 @@ export default function Pipeline() {
           <section className="panel side-panel compact-side">
             <SectionHeading
               title="Follow-ups"
-              sub="Due today or earlier."
               action={<CalendarClock size={17} className="muted-icon" />}
             />
             {followups.length ? (
@@ -358,19 +326,6 @@ export default function Pipeline() {
               </div>
             )}
           </section>
-          <button
-            className="side-note clickable"
-            onClick={() => {
-              setTab("jobs");
-            }}
-          >
-            <BriefcaseBusiness size={17} />
-            <span>
-              <strong>Looking for a role?</strong>
-              <small>Keep job applications in their own pipeline.</small>
-            </span>
-            <ArrowRight size={15} />
-          </button>
         </aside>
       </div>
     </div>

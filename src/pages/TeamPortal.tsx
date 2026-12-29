@@ -169,12 +169,7 @@ export default function TeamPortal({
               signOut={signOut}
             />
           )}
-          <footer className="app-footer">
-            <span>Make progress, together.</span>
-            <span>
-              MOMENTUM OS <i>•</i> SHARED WORKSPACE
-            </span>
-          </footer>
+
         </main>
       </div>
     </div>
@@ -209,9 +204,7 @@ function MemberDay() {
   return (
     <div className="page-wrap team-page">
       <PageHeader
-        eyebrow="YOUR SHARED WORK"
         title="My assignments"
-        description="A focused view of work assigned to you."
       />
       {loading && !data ? (
         <div className="panel team-loading">Loading your assignments…</div>
@@ -227,22 +220,20 @@ function MemberDay() {
           <section className="panel team-panel">
             <SectionHeading
               title="Ready to move forward"
-              sub="Work due today, overdue, or without a date."
             />
             <TeamWorkList
               tasks={current}
-              emptyText="You have no current or undated team assignments."
+              emptyText="No current assignments"
             />
           </section>
           {upcoming.length > 0 && (
             <section className="panel team-panel team-spaced">
               <SectionHeading
                 title="Coming up"
-                sub="Assignments with a future due date."
               />
               <TeamWorkList
                 tasks={upcoming}
-                emptyText="No upcoming assignments."
+                emptyText="No upcoming assignments"
               />
             </section>
           )}
@@ -250,11 +241,10 @@ function MemberDay() {
             <section className="panel team-panel team-spaced">
               <SectionHeading
                 title="Reviewed work"
-                sub="Your approved and completed assignments."
               />
               <TeamWorkList
                 tasks={finished}
-                emptyText="No reviewed work yet."
+                emptyText="No reviewed work"
               />
             </section>
           )}
@@ -295,14 +285,11 @@ function TeamSettings({
   return (
     <div className="page-wrap team-page">
       <PageHeader
-        eyebrow="YOUR ACCOUNT"
         title="Settings"
-        description="Personalise your view of shared work."
       />
       <section className="panel team-panel team-settings">
         <SectionHeading
           title="Appearance"
-          sub="Follow your device or choose a fixed appearance."
         />
         <label>
           Theme
@@ -334,7 +321,6 @@ function TeamSettings({
       <section className="panel team-panel team-settings team-spaced">
         <SectionHeading
           title="Account"
-          sub="Your access is limited to this shared workspace."
         />
         <p>{auth.email}</p>
         <p className="team-form-help">

@@ -152,3 +152,5 @@
   background: var(--danger-soft);
   border-color: var(--danger);
 }
+
+.weekday-picker{margin:0;padding:0;min-width:0;border:0}.weekday-picker legend{padding:0;margin-bottom:7px;color:var(--muted);font-size:13px;font-weight:500}.weekday-picker div{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.weekday-picker button{min-height:36px;font-size:13px;padding:0;background:var(--surface);border:1px solid var(--border);border-radius:7px}.weekday-picker button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:var(--accent-soft);font-weight:600}@media(max-width:420px){.weekday-picker button{font-size:11px}.onboarding-form .weekday-picker{padding:0;border:none}}

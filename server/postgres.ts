@@ -23,7 +23,7 @@ export const dbContext = new AsyncLocalStorage<DbTxState>();
 
 /** Tables from server/schema.sql, used only to qualify identifiers. */
 export const TABLES = [
-  "app_migrations", "users", "auth_sessions", "settings", "cycles", "products",
+  "app_migrations", "users", "auth_sessions", "settings", "cycles", "products", "work_spaces",
   "projects", "chapter_sessions", "tasks", "generated_days", "sales", "leads",
   "campaigns", "promotions", "prospects", "interactions", "jobs",
   "content_items", "session_checklists", "daily_notes", "weekly_reviews",

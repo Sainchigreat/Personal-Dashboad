@@ -196,9 +196,7 @@ export default function Cloud() {
   return (
     <div className="page-wrap cloud-page">
       <PageHeader
-        eyebrow="SYSTEM"
         title="Momentum Cloud"
-        description="Check your Supabase connection and review planning suggestions."
         actions={
           <Button
             variant="secondary"
@@ -377,7 +375,6 @@ export default function Cloud() {
           <section className="panel cloud-card cloud-workspace">
             <SectionHeading
               title="Live workspace"
-              sub="Numbers below come from your Supabase rows, not from the local preview database."
               action={
                 <div className="cloud-actions">
                   <Button
@@ -451,7 +448,6 @@ export default function Cloud() {
           <section className="panel cloud-card cloud-workspace">
             <SectionHeading
               title="AI inbox"
-              sub="Rules-based suggestions from recorded activity. No external model is called and no work is fabricated."
             />
             {suggestions.length === 0 ? (
               <p className="cloud-copy">

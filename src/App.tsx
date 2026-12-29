@@ -1,18 +1,12 @@
 import { AppProvider, useApp } from "./lib/store";
 import Shell from "./components/Shell";
 import Forms from "./components/Forms";
-import Onboarding from "./components/Onboarding";
 import Auth from "./pages/Auth";
 import Dashboard from "./pages/Dashboard";
+import Work from "./pages/Work";
 import MyDay from "./pages/MyDay";
-import Course from "./pages/Course";
-import Studio from "./pages/Studio";
-import Chapter from "./pages/Chapter";
-import Brand from "./pages/Brand";
-import Pipeline from "./pages/Pipeline";
 import Review from "./pages/Review";
-import Goals from "./pages/Goals";
-import Speakers from "./pages/Speakers";
+import Goals, { Week } from "./pages/Goals";
 import Settings from "./pages/Settings";
 import TeamWorkspace from "./pages/TeamWorkspace";
 import TeamPortal from "./pages/TeamPortal";
@@ -24,14 +18,16 @@ function Workspace() {
   const views = {
     command: <Dashboard />,
     day: <MyDay />,
-    course: <Course />,
-    studio: <Studio />,
-    chapter: <Chapter />,
-    brand: <Brand />,
-    pipeline: <Pipeline />,
+    work: <Work />,
+    week: <Week />,
+    course: <Work />,
+    studio: <Work />,
+    chapter: <Work />,
+    brand: <Work />,
+    pipeline: <Work />,
     review: <Review />,
     goals: <Goals />,
-    speakers: <Speakers />,
+    speakers: <Work />,
     team: <TeamWorkspace auth={auth} />,
     cloud: <Cloud />,
     settings: <Settings />,
@@ -40,7 +36,6 @@ function Workspace() {
     <>
       <Shell>{views[page]}</Shell>
       <Forms />
-      <Onboarding />
     </>
   );
 }

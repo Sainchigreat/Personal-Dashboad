@@ -1,3 +1,6 @@
+import { weekStart } from "../lib/date";
+import { enabledTools, projectData } from "../lib/workspace";
+import WeekdayPicker from "./WeekdayPicker";
 import { useMemo, useState, type FormEvent } from "react";
 import { Trash2 } from "lucide-react";
 import { useApp } from "../lib/store";
@@ -29,8 +32,22 @@ function FormDialog({
   defaults?: Record<string, unknown>;
   onClose: () => void;
 }) {
-  const { data, cycle, today, create, update, remove, rollover, toast } =
-    useApp();
+  const {
+    data: all,
+    cycle,
+    today,
+    create,
+    update,
+    remove,
+    rollover,
+    toast,
+  } = useApp();
+  const workId = String(record?.work_id ?? defaults?.work_id ?? "");
+  const data = workId
+    ? projectData(all, workId)
+    : name === "task" || name === "cycle" || name === "rollover"
+      ? all
+      : projectData(all, null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const definition = getFormDefinition({ data, cycle, today, record, name });
@@ -42,6 +59,15 @@ function FormDialog({
   const setValue = (field: string, value: unknown) => {
     setValues((prev) => {
       const next = { ...prev, [field]: value };
+      if (
+        name === "task" &&
+        field === "due_date" &&
+        value &&
+        prev.weekly_goal_id &&
+        data.weekly_goals.find((g) => g.id === prev.weekly_goal_id)
+          ?.week_start !== weekStart(String(value))
+      )
+        next.weekly_goal_id = "";
       if (
         name === "content" &&
         [
@@ -80,6 +106,14 @@ function FormDialog({
                   ? 1
                   : 0
               : String(value ?? "");
+      }
+      if (workId && !record) body.work_id = workId;
+      if (task && body.weekly_goal_id && !workId) {
+        const weekly = data.weekly_goals.find(
+          (g) => g.id === body.weekly_goal_id,
+        );
+        if (data.work_spaces?.some((p) => p.id === weekly?.workspace_id))
+          body.work_id = weekly?.workspace_id;
       }
       if (name === "rollover") {
         body.source_cycle_id = cycle.id;
@@ -120,6 +154,121 @@ function FormDialog({
       setBusy(false);
     }
   }
+  const tools = enabledTools(data);
+  const task = name === "task";
+  const selectedWeek = values.due_date
+    ? weekStart(String(values.due_date))
+    : "";
+  const available = data.weekly_goals.filter(
+    (g) =>
+      g.status === "active" && (!selectedWeek || g.week_start === selectedWeek),
+  );
+  const primary = ["title", "due_date", "scheduled_time", "weekly_goal_id"];
+  const session = name === "session";
+  const main = definition.fields.filter((f) =>
+    session
+      ? ["title", "guest", "status", "session_date", "session_time"].includes(
+          f.name,
+        )
+      : !task ||
+        (primary.includes(f.name) &&
+          (f.name !== "weekly_goal_id" ||
+            available.length ||
+            values.weekly_goal_id)),
+  );
+  const extra = definition.fields.filter((f) =>
+    session
+      ? !main.includes(f)
+      : task &&
+        !primary.includes(f.name) &&
+        (f.name !== "category" ||
+          tools.includes("command") ||
+          (record?.category && record.category !== "Personal")) &&
+        (f.name !== "project_id" ||
+          data.projects.length > 0 ||
+          values.project_id) &&
+        (f.name !== "cycle_id" || tools.includes("command")),
+  );
+  const render = (fields: typeof definition.fields) =>
+    fields.map((field) =>
+      field.type === "weekdays" ? (
+        <WeekdayPicker
+          key={field.name}
+          label={field.label}
+          days={String(values[field.name] ?? "")
+            .split(",")
+            .filter(Boolean)}
+          onChange={(days) => setValue(field.name, days.join(","))}
+        />
+      ) : (
+        <label
+          key={field.name}
+          className={`${field.full ? "field-full" : ""} ${field.type === "checkbox" ? "checkbox-field" : ""}`}
+        >
+          {field.type === "checkbox" ? (
+            <>
+              <input
+                type="checkbox"
+                checked={Boolean(values[field.name])}
+                onChange={(event) => setValue(field.name, event.target.checked)}
+              />
+              <span>
+                {field.label}
+                {field.help && <small>{field.help}</small>}
+              </span>
+            </>
+          ) : (
+            <>
+              <span>
+                {field.label}
+                {field.required && <i> *</i>}
+              </span>
+              {field.type === "select" ? (
+                <select
+                  value={String(values[field.name] ?? "")}
+                  onChange={(event) => setValue(field.name, event.target.value)}
+                  required={field.required}
+                >
+                  {field.options
+                    ?.filter(
+                      (o) =>
+                        field.name !== "weekly_goal_id" ||
+                        !o.value ||
+                        o.value === values.weekly_goal_id ||
+                        available.some((g) => g.id === o.value),
+                    )
+                    .map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                </select>
+              ) : field.type === "textarea" ? (
+                <textarea
+                  value={String(values[field.name] ?? "")}
+                  onChange={(event) => setValue(field.name, event.target.value)}
+                  placeholder={field.placeholder}
+                  rows={3}
+                  required={field.required}
+                />
+              ) : (
+                <input
+                  type={field.type || "text"}
+                  value={String(values[field.name] ?? "")}
+                  onChange={(event) => setValue(field.name, event.target.value)}
+                  placeholder={field.placeholder}
+                  required={field.required}
+                  min={field.min}
+                  max={field.max}
+                  step={field.type === "number" ? "any" : undefined}
+                />
+              )}
+              {field.help && <small>{field.help}</small>}
+            </>
+          )}
+        </label>
+      ),
+    );
   return (
     <Modal
       title={
@@ -128,81 +277,18 @@ function FormDialog({
             `Edit ${name === "session" ? "session" : name}`
           : definition.title
       }
-      subtitle={definition.description}
       onClose={onClose}
-      wide
+      wide={!task}
     >
       <form onSubmit={submit} className="dialog-form">
-        <div className="form-grid">
-          {definition.fields.map((field) => (
-            <label
-              key={field.name}
-              className={`${field.full ? "field-full" : ""} ${field.type === "checkbox" ? "checkbox-field" : ""}`}
-            >
-              {field.type === "checkbox" ? (
-                <>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(values[field.name])}
-                    onChange={(event) =>
-                      setValue(field.name, event.target.checked)
-                    }
-                  />
-                  <span>
-                    {field.label}
-                    {field.help && <small>{field.help}</small>}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span>
-                    {field.label}
-                    {field.required && <i> *</i>}
-                  </span>
-                  {field.type === "select" ? (
-                    <select
-                      value={String(values[field.name] ?? "")}
-                      onChange={(event) =>
-                        setValue(field.name, event.target.value)
-                      }
-                      required={field.required}
-                    >
-                      {field.options?.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  ) : field.type === "textarea" ? (
-                    <textarea
-                      value={String(values[field.name] ?? "")}
-                      onChange={(event) =>
-                        setValue(field.name, event.target.value)
-                      }
-                      placeholder={field.placeholder}
-                      rows={3}
-                      required={field.required}
-                    />
-                  ) : (
-                    <input
-                      type={field.type || "text"}
-                      value={String(values[field.name] ?? "")}
-                      onChange={(event) =>
-                        setValue(field.name, event.target.value)
-                      }
-                      placeholder={field.placeholder}
-                      required={field.required}
-                      min={field.min}
-                      max={field.max}
-                      step={field.type === "number" ? "any" : undefined}
-                    />
-                  )}
-                  {field.help && <small>{field.help}</small>}
-                </>
-              )}
-            </label>
-          ))}
-        </div>
+        <div className="form-grid">{render(main)}</div>
+        {extra.length > 0 && (
+          <details className="plan-details">
+            <summary>More options</summary>
+            <div className="form-grid">{render(extra)}</div>
+          </details>
+        )}
+
         {error && (
           <div className="form-error" role="alert">
             {error}

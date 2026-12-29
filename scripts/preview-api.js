@@ -4,7 +4,7 @@
   const defaults = __PREVIEW_DEFAULTS__;
   const required = __PREVIEW_REQUIRED__;
   const references = __PREVIEW_REFERENCES__;
-  const storageKey = "momentum-os-browser-demo-v1";
+  const storageKey = initial.cleanWorkspace ? "momentum-planner-v1" : "momentum-os-browser-demo-v1";
   const originalFetch = window.fetch.bind(window);
   const copy = (value) => JSON.parse(JSON.stringify(value));
   const now = () => new Date().toISOString();
@@ -219,6 +219,7 @@
             warnAboutStorage();
           }
         }
+        value.data.work_spaces??=[];
         return value;
       }
     } catch {
@@ -226,6 +227,10 @@
     }
     const data = copy(initial);
     // A preview built on a different date should still show today's planned tasks.
+    if (data.cleanWorkspace) {
+      delete data.cleanWorkspace;
+      data.settings.timezone=Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    }
     const today = dateInZone(data.settings.timezone);
     const cycle = data.cycles.find((item) => item.month === today.slice(0, 7));
     data.tasks.forEach((task) => {
@@ -235,6 +240,7 @@
     if (data.showSampleWorkspace) {
       delete data.showSampleWorkspace;
       sampleWorkspace(data, today);
+      data.settings.onboarding_profile=JSON.stringify({tools:["command","review","course","studio","brand","chapter","speakers","pipeline","team","cloud"]});
     }
     return {
       data,
@@ -773,6 +779,7 @@
     ].forEach((title, index) =>
       state.data.tasks.push(
         row("tasks", {
+          work_id: session.work_id??null,
           cycle_id: session.cycle_id,
           session_id: session.id,
           title: `${title}: ${session.title}`,

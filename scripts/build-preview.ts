@@ -15,17 +15,19 @@ process.env.DATA_DIR = temporaryDatabase;
 const { db, id, createWorkspace, ensureDailyPlan } =
   await import("../server/db.ts");
 const { configs, foreignKeys } = await import("../server/validation.ts");
+const personal = process.argv.includes("--personal");
 const demoUser = id();
 await createWorkspace(
   demoUser,
   "preview@momentum.local",
   "not-a-real-password",
-  "Chisom Ogbonna",
+  personal ? "Chisom Ogbonna" : "My workspace",
 );
 await ensureDailyPlan(demoUser);
 const resources = Object.keys(configs) as Array<keyof typeof configs>;
 const seed: Record<string, unknown> = {
-  showSampleWorkspace: true,
+  cleanWorkspace: !personal,
+  showSampleWorkspace: personal,
   settings: await db
     .prepare("SELECT * FROM settings WHERE user_id=?")
     .get(demoUser),
@@ -112,7 +114,7 @@ const lightScreenshot = readFileSync(
 const mobileScreenshot = readFileSync(
   resolve(root, "preview/screenshot-mobile.png"),
 ).toString("base64");
-const fallback = `<div id="visual-fallback"><div class="fallback-message"><strong>Visual preview.</strong> Open the downloaded HTML in a browser to try the interactive dashboard.</div><picture><source media="(max-width: 600px)" srcset="data:image/png;base64,${mobileScreenshot}"><img alt="Visual example of the Momentum OS Command Centre" src="data:image/png;base64,${lightScreenshot}"></picture></div>`;
+const fallback = `<div id="visual-fallback"><div class="fallback-message"><strong>Visual preview.</strong> Open the downloaded HTML in a browser to try the interactive dashboard.</div><picture><source media="(max-width: 600px)" srcset="data:image/png;base64,${mobileScreenshot}"><img alt="Visual example of the Momentum planner" src="data:image/png;base64,${lightScreenshot}"></picture></div>`;
 let html = builtHtml
   .replace(
     scriptMatch[0],
@@ -123,10 +125,16 @@ let html = builtHtml
   .replace('<div id="root">', () => `<div id="root">${fallback}`)
   .replace(
     "</body>",
-    `<div id="demo-notice" role="status"><strong>Sample data</strong><span>Local preview only. Changes stay in this browser.</span><button type="button" aria-label="Dismiss preview notice" onclick="this.parentElement.remove()">×</button></div>\n</body>`,
+    `<div id="demo-notice" role="status"><span>${personal ? "Sample workspace · " : ""}Saved in this browser</span><button type="button" aria-label="Dismiss preview notice" onclick="this.parentElement.remove()">×</button></div>\n</body>`,
   );
 mkdirSync(resolve(root, "preview-dist"), { recursive: true });
-writeFileSync(resolve(root, "preview-dist/index.html"), html);
+writeFileSync(
+  resolve(
+    root,
+    personal ? "preview-dist/personal.html" : "preview-dist/index.html",
+  ),
+  html,
+);
 console.log(
   `Standalone preview written to preview-dist/index.html (${Math.round(Buffer.byteLength(html) / 1024)} KB).`,
 );

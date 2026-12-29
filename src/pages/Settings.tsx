@@ -1,19 +1,15 @@
+import { optionalNav } from "../components/Shell";
+import WeekdayPicker from "../components/WeekdayPicker";
+import { preferences, enabledTools } from "../lib/workspace";
 import { useEffect, useState, type FormEvent } from "react";
 import {
   ArrowRight,
   Archive,
-  Check,
   CircleDollarSign,
-  Clock3,
-  Database,
   Download,
-  Globe2,
   LockKeyhole,
   LogOut,
   Plus,
-  Settings2,
-  ShieldCheck,
-  Sparkles,
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { ThemePreference } from "../types";
@@ -56,6 +52,10 @@ export default function Settings() {
   const [tab, setTab] = useState("general");
   const [saving, setSaving] = useState(false);
   const settings = data.settings;
+  const [tools, setTools] = useState(() => enabledTools(data));
+  const [days, setDays] = useState(() =>
+    (preferences(data).workingDays ?? "1,2,3,4,5").split(",").filter(Boolean),
+  );
   const [values, setValues] = useState({
     name: settings.name,
     business_name: settings.business_name,
@@ -110,6 +110,12 @@ export default function Settings() {
         .filter(Boolean)
         .join(",");
       await updateSettings({
+        onboarding_completed: 1,
+        onboarding_profile: JSON.stringify({
+          ...preferences(data),
+          tools,
+          workingDays: days.join(","),
+        }),
         name: values.name,
         business_name: values.business_name,
         timezone: values.timezone,
@@ -176,19 +182,21 @@ export default function Settings() {
   const previousTotals = previous ? totals(previous.id) : null;
   return (
     <div className="page-wrap settings-page">
-      <PageHeader
-        eyebrow="SYSTEM"
-        title="Settings"
-        description="Manage your profile, appearance, monthly cycles, and routines."
-      />
+      <PageHeader title="Settings" />
       <div className="settings-tabs">
         <Tabs
           selected={tab}
           onChange={setTab}
           tabs={[
             { id: "general", label: "General" },
-            { id: "cycles", label: "Operating cycles" },
-            { id: "products", label: "Products & data" },
+            ...(tools.includes("command") ||
+            data.work_spaces?.some((p) => p.kind !== "blank")
+              ? [{ id: "cycles", label: "Cycles" }]
+              : []),
+            {
+              id: "products",
+              label: tools.includes("course") ? "Products & data" : "Data",
+            },
           ]}
         />
       </div>
@@ -197,10 +205,7 @@ export default function Settings() {
           <div className="settings-main">
             <form onSubmit={save}>
               <section className="panel settings-section">
-                <SectionHeading
-                  title="Your workspace"
-                  sub="The details that make this place feel like yours."
-                />
+                <SectionHeading title="Your workspace" />
                 <div className="settings-form-grid">
                   <label>
                     Display name
@@ -212,16 +217,21 @@ export default function Settings() {
                       required
                     />
                   </label>
-                  <label>
-                    Business name <small>Optional</small>
-                    <input
-                      value={values.business_name}
-                      onChange={(e) =>
-                        setValues({ ...values, business_name: e.target.value })
-                      }
-                      placeholder="Your business or studio"
-                    />
-                  </label>
+                  {tools.includes("command") && (
+                    <label>
+                      Business name
+                      <input
+                        value={values.business_name}
+                        onChange={(e) =>
+                          setValues({
+                            ...values,
+                            business_name: e.target.value,
+                          })
+                        }
+                        placeholder="Your business or studio"
+                      />
+                    </label>
+                  )}
                   <label>
                     Time zone
                     <input
@@ -239,7 +249,6 @@ export default function Settings() {
                       <option value="America/New_York" />
                       <option value="Africa/Nairobi" />
                     </datalist>
-                    <small>Use an IANA time zone, e.g. Africa/Lagos.</small>
                   </label>
                   <label>
                     Appearance
@@ -252,23 +261,21 @@ export default function Settings() {
                         })
                       }
                     >
-                      <option value="light">Light (default)</option>
+                      <option value="light">Light</option>
                       <option value="system">Use device setting</option>
                       <option value="dark">Dark</option>
                     </select>
-                    <small>
-                      Automatically follows your phone or computer, or choose a
-                      fixed appearance.
-                    </small>
                   </label>
                 </div>
               </section>
               <section className="panel settings-section">
-                <SectionHeading
-                  title="Working rhythm"
-                  sub="Create a baseline, not a rigid schedule."
-                />
+                <SectionHeading title="Schedule" />
                 <div className="settings-form-grid">
+                  <WeekdayPicker
+                    label="Working days"
+                    days={days}
+                    onChange={setDays}
+                  />
                   <label>
                     Workday starts
                     <input
@@ -291,20 +298,19 @@ export default function Settings() {
                       required
                     />
                   </label>
-                  <label className="field-full">
-                    Content platforms
-                    <input
-                      value={values.platforms}
-                      onChange={(e) =>
-                        setValues({ ...values, platforms: e.target.value })
-                      }
-                      required
-                    />
-                    <small>
-                      Separate platforms with commas. Existing content is
-                      preserved.
-                    </small>
-                  </label>
+                  {(tools.includes("brand") ||
+                    data.work_spaces?.some((p) => p.kind === "brand")) && (
+                    <label className="field-full">
+                      Content platforms
+                      <input
+                        value={values.platforms}
+                        onChange={(e) =>
+                          setValues({ ...values, platforms: e.target.value })
+                        }
+                        required
+                      />
+                    </label>
+                  )}
                   <label className="checkbox-field field-full">
                     <input
                       type="checkbox"
@@ -313,28 +319,20 @@ export default function Settings() {
                         setValues({ ...values, auto_plan: e.target.checked })
                       }
                     />
-                    <span>
-                      Generate my recurring daily plan
-                      <small>
-                        Editable tasks are created once per local day. No task
-                        is marked complete automatically.
-                      </small>
-                    </span>
+                    <span>Recurring tasks</span>
                   </label>
-                  <label className="field-full">
-                    Daily task template
-                    <textarea
-                      rows={7}
-                      value={values.templates}
-                      onChange={(e) =>
-                        setValues({ ...values, templates: e.target.value })
-                      }
-                    />
-                    <small>
-                      One task per line. Changes apply the next time a day is
-                      generated.
-                    </small>
-                  </label>
+                  {values.auto_plan && (
+                    <label className="field-full">
+                      Daily tasks (one per line)
+                      <textarea
+                        rows={7}
+                        value={values.templates}
+                        onChange={(e) =>
+                          setValues({ ...values, templates: e.target.value })
+                        }
+                      />
+                    </label>
+                  )}
                   <label className="checkbox-field field-full">
                     <input
                       type="checkbox"
@@ -346,18 +344,34 @@ export default function Settings() {
                         })
                       }
                     />
-                    <span>
-                      Show an in-app attention badge
-                      <small>
-                        For due follow-ups, overdue tasks, and project
-                        deadlines. No external notifications are sent.
-                      </small>
-                    </span>
+                    <span>Notification badge</span>
                   </label>
                 </div>
               </section>
+              <section className="panel settings-section">
+                <details className="tool-options">
+                  <summary>Workspace tools</summary>
+                  {optionalNav.map((item) => (
+                    <label key={item.page}>
+                      <input
+                        type="checkbox"
+                        checked={tools.includes(item.page)}
+                        onChange={(e) =>
+                          setTools(
+                            e.target.checked
+                              ? [...tools, item.page]
+                              : tools.filter((t) => t !== item.page),
+                          )
+                        }
+                      />
+                      <item.icon size={16} />
+                      {item.label}
+                    </label>
+                  ))}
+                </details>
+              </section>
               <div className="settings-save">
-                <span>Preferences are saved to your workspace.</span>
+                <span />
                 <Button type="submit" variant="primary" disabled={saving}>
                   {saving ? "Saving…" : "Save preferences"}
                 </Button>
@@ -365,37 +379,23 @@ export default function Settings() {
             </form>
           </div>
           <aside className="module-aside">
-            <section className="panel side-panel">
-              <div className="side-panel-icon accent">
-                <Sparkles size={18} />
-              </div>
-              <span className="overline">YOUR SYSTEM, YOUR RULES</span>
-              <h2>Built to adapt with you.</h2>
-              <p>
-                Change your working hours, daily plan, or priorities whenever
-                life changes.
-              </p>
-              <div className="settings-tip">
-                <Clock3 size={16} />
-                <span>
-                  Your current time zone is <strong>{settings.timezone}</strong>
-                  .
-                </span>
-              </div>
-            </section>
             <section className="panel side-panel compact-side">
               <SectionHeading
                 title="Account"
                 action={<LockKeyhole size={17} className="muted-icon" />}
               />
               <p className="side-small-copy">
-                {auth.previewEnabled
-                  ? "You are using an isolated sandbox preview. Preview access is not private."
-                  : `Signed in as ${auth.email}.`}
+                {auth.browserDemo
+                  ? "Local preview"
+                  : auth.previewEnabled
+                    ? "You are using an isolated sandbox preview. Preview access is not private."
+                    : `Signed in as ${auth.email}.`}
               </p>
-              <Button icon={LogOut} onClick={logout} className="wide">
-                Sign out
-              </Button>
+              {!auth.browserDemo && (
+                <Button icon={LogOut} onClick={logout} className="wide">
+                  Sign out
+                </Button>
+              )}
             </section>
           </aside>
         </div>
@@ -406,7 +406,6 @@ export default function Settings() {
             <section className="panel settings-section">
               <SectionHeading
                 title="Operating cycles"
-                sub="Each month has its own targets. Your work and history stay connected."
                 action={
                   <Button
                     variant="primary"
@@ -491,17 +490,6 @@ export default function Settings() {
             </section>
           </div>
           <aside className="module-aside">
-            <section className="panel side-panel">
-              <div className="side-panel-icon accent">
-                <Database size={18} />
-              </div>
-              <span className="overline">HISTORY IS NEVER RESET</span>
-              <h2>Every month builds on the last.</h2>
-              <p>
-                Switch cycles from the top bar to revisit earlier targets and
-                results.
-              </p>
-            </section>
             <section className="panel side-panel compact-side">
               <SectionHeading
                 title="Cycle comparison"
@@ -533,48 +521,48 @@ export default function Settings() {
         </div>
       )}
       {tab === "products" && (
-        <div className="settings-layout">
+        <div className="settings-data">
           <div className="settings-main">
+            {tools.includes("course") && (
+              <section className="panel settings-section">
+                <SectionHeading
+                  title="Products & services"
+                  action={
+                    <Button icon={Plus} onClick={() => openForm("product")}>
+                      Add product
+                    </Button>
+                  }
+                />
+                <div className="cycles-list">
+                  {data.products
+                    .filter((p) => !p.work_id)
+                    .map((product) => (
+                      <button
+                        className="product-row"
+                        key={product.id}
+                        onClick={() => openForm("product", asRecord(product))}
+                      >
+                        <span className="record-icon accent">
+                          <CircleDollarSign size={17} />
+                        </span>
+                        <span>
+                          <strong>{product.name}</strong>
+                          <small>
+                            {product.description || "Digital product"} ·{" "}
+                            {currency(product.price)}
+                          </small>
+                        </span>
+                        <Pill tone={product.active ? "gold" : "neutral"}>
+                          {product.active ? "Available" : "Archived"}
+                        </Pill>
+                        <ArrowRight size={15} />
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
             <section className="panel settings-section">
-              <SectionHeading
-                title="Products & services"
-                sub="Offerings persist across operating cycles."
-                action={
-                  <Button icon={Plus} onClick={() => openForm("product")}>
-                    Add product
-                  </Button>
-                }
-              />
-              <div className="cycles-list">
-                {data.products.map((product) => (
-                  <button
-                    className="product-row"
-                    key={product.id}
-                    onClick={() => openForm("product", asRecord(product))}
-                  >
-                    <span className="record-icon accent">
-                      <CircleDollarSign size={17} />
-                    </span>
-                    <span>
-                      <strong>{product.name}</strong>
-                      <small>
-                        {product.description || "Digital product"} ·{" "}
-                        {currency(product.price)}
-                      </small>
-                    </span>
-                    <Pill tone={product.active ? "gold" : "neutral"}>
-                      {product.active ? "Available" : "Archived"}
-                    </Pill>
-                    <ArrowRight size={15} />
-                  </button>
-                ))}
-              </div>
-            </section>
-            <section className="panel settings-section">
-              <SectionHeading
-                title="Your data"
-                sub="Keep a portable copy of your workspace."
-              />
+              <SectionHeading title="Your data" />
               <div className="data-export">
                 <span className="side-panel-icon accent">
                   <Download size={18} />
@@ -592,110 +580,68 @@ export default function Settings() {
                 </Button>
               </div>
             </section>
-            <section className="panel settings-section danger-section">
-              <SectionHeading
-                title="Delete account"
-                sub="Irreversible. Requires your password and a typed confirmation. Other active team members must be removed first."
-              />
-              <form
-                className="danger-form"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  const form = new FormData(event.currentTarget);
-                  const password = String(form.get("password") || "");
-                  const confirm = String(form.get("confirm") || "");
-                  if (confirm !== "DELETE MY ACCOUNT") {
-                    toast('Type "DELETE MY ACCOUNT" exactly to confirm.', "error");
-                    return;
-                  }
-                  if (
-                    !window.confirm(
-                      "Delete your account and all of its records permanently? This cannot be undone.",
+            {!auth.browserDemo && (
+              <section className="panel settings-section danger-section">
+                <SectionHeading
+                  title="Delete account"
+                  sub="Irreversible. Requires your password and a typed confirmation. Other active team members must be removed first."
+                />
+                <form
+                  className="danger-form"
+                  onSubmit={async (event) => {
+                    event.preventDefault();
+                    const form = new FormData(event.currentTarget);
+                    const password = String(form.get("password") || "");
+                    const confirm = String(form.get("confirm") || "");
+                    if (confirm !== "DELETE MY ACCOUNT") {
+                      toast(
+                        'Type "DELETE MY ACCOUNT" exactly to confirm.',
+                        "error",
+                      );
+                      return;
+                    }
+                    if (
+                      !window.confirm(
+                        "Delete your account and all of its records permanently? This cannot be undone.",
+                      )
                     )
-                  )
-                    return;
-                  try {
-                    await api("/account", {
-                      method: "DELETE",
-                      body: { password, confirm },
-                    });
-                    toast("Account deleted.");
-                    await signOut();
-                  } catch (error) {
-                    toast(
-                      error instanceof Error ? error.message : "Unable to delete account.",
-                      "error",
-                    );
-                  }
-                }}
-              >
-                <label>
-                  Password
-                  <input name="password" type="password" autoComplete="current-password" />
-                </label>
-                <label>
-                  Type DELETE MY ACCOUNT
-                  <input name="confirm" placeholder="DELETE MY ACCOUNT" />
-                </label>
-                <Button type="submit" variant="danger">
-                  Delete my account
-                </Button>
-              </form>
-            </section>
-            <section className="panel settings-section">
-              <SectionHeading
-                title="Integrations"
-                sub="Your system is in control of what goes out."
-              />
-              <div className="settings-info">
-                <Globe2 size={17} />
-                <span>
-                  No external integrations are configured. Momentum OS does not
-                  send messages or publish content automatically.
-                </span>
-              </div>
-            </section>
+                      return;
+                    try {
+                      await api("/account", {
+                        method: "DELETE",
+                        body: { password, confirm },
+                      });
+                      toast("Account deleted.");
+                      await signOut();
+                    } catch (error) {
+                      toast(
+                        error instanceof Error
+                          ? error.message
+                          : "Unable to delete account.",
+                        "error",
+                      );
+                    }
+                  }}
+                >
+                  <label>
+                    Password
+                    <input
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                    />
+                  </label>
+                  <label>
+                    Type DELETE MY ACCOUNT
+                    <input name="confirm" placeholder="DELETE MY ACCOUNT" />
+                  </label>
+                  <Button type="submit" variant="danger">
+                    Delete my account
+                  </Button>
+                </form>
+              </section>
+            )}
           </div>
-          <aside className="module-aside">
-            <section className="panel side-panel">
-              <div className="side-panel-icon gold">
-                <ShieldCheck size={18} />
-              </div>
-              <span className="overline">YOUR WORK BELONGS TO YOU</span>
-              <h2>Keep the important things safe.</h2>
-              <p>
-                Download backups regularly and store them somewhere secure. For
-                deployment, use a persistent disk and HTTPS.
-              </p>
-            </section>
-            <section className="panel side-panel">
-              <div className="side-panel-icon accent">
-                <Sparkles size={18} />
-              </div>
-              <span className="overline">FIRST-USE GUIDE</span>
-              <h2>Reopen the setup guide.</h2>
-              <p>
-                Revisit your role, timezone, working days and focus areas at any
-                time. Your goals and records are never reset.
-              </p>
-              <Button
-                icon={Sparkles}
-                onClick={async () => {
-                  try {
-                    await updateSettings({ onboarding_completed: 0 });
-                    toast("Setup guide reopened.");
-                  } catch (error) {
-                    toast(
-                      error instanceof Error ? error.message : "Unable to reopen setup.",
-                      "error",
-                    );
-                  }
-                }}
-              >
-                Open setup guide
-              </Button>
-            </section>
-          </aside>
         </div>
       )}
     </div>

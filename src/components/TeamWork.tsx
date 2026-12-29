@@ -125,8 +125,7 @@ export function TeamWorkList({
       {tasks.length === 0 ? (
         <EmptyState
           icon={ClipboardCheck}
-          title="Nothing assigned here yet"
-          text={emptyText}
+          title={emptyText}
         />
       ) : (
         <div className="team-task-list">
@@ -540,7 +539,6 @@ export function TeamDaySection({
     <section className="panel task-panel team-day-section">
       <SectionHeading
         title="Assigned team work"
-        sub="Shared assignments due this day are separate from your personal progress."
         action={
           <button className="plain-action" onClick={onOpenTeam}>
             Team Workspace <ArrowRight size={14} />
@@ -556,7 +554,7 @@ export function TeamDaySection({
       ) : (
         <TeamWorkList
           tasks={tasks}
-          emptyText="No team assignments are due on this day."
+          emptyText="No assignments due"
         />
       )}
     </section>
