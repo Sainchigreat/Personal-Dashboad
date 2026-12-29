@@ -1,21 +1,16 @@
-import { useEffect, useState } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
   CalendarClock,
-  CalendarDays,
+  ChevronDown,
   ChevronRight,
-  CircleDollarSign,
-  Clapperboard,
   ListTodo,
   Plus,
   Radio,
   Sparkles,
-  TrendingUp,
-  UsersRound,
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
-import { displayDate, displayMonth, greeting, weekdayNames } from "../lib/date";
+import { displayDate, displayMonth, weekdayNames } from "../lib/date";
 import {
   currency,
   cycleMetrics,
@@ -27,31 +22,22 @@ import {
   Button,
   Checkbox,
   EmptyState,
-  MetricCard,
   SectionHeading,
   TextLink,
 } from "../components/UI";
 import type { Page, Task } from "../types";
 
-// Colours alternate for visual interest only; task priority and status are text.
-function taskTone(index: number) {
-  return ["blue", "violet", "yellow", "coral"][index % 4];
+import TaskActivity from "../components/TaskActivity";
+function compactTarget(total: number) {
+  if (total >= 1000000 && total % 10000 === 0)
+    return "₦" + total / 1000000 + "M";
+  if (total >= 10000 && total % 1000 === 0) return "₦" + total / 1000 + "K";
+  return currency(total);
 }
 
 export default function Dashboard() {
   const { data, cycle, today, setPage, openForm, update, toast } = useApp();
-  const [salutation, setSalutation] = useState(() =>
-    greeting(data.settings.timezone),
-  );
-  useEffect(() => {
-    const updateGreeting = () =>
-      setSalutation(greeting(data.settings.timezone));
-    updateGreeting();
-    const timer = window.setInterval(updateGreeting, 60_000);
-    return () => window.clearInterval(timer);
-  }, [data.settings.timezone]);
   const metrics = cycleMetrics(data, cycle, today);
-  const firstName = data.settings.name.trim().split(/\s+/)[0] || "there";
   const courseDays = cycle.course_days
     .split(",")
     .filter(Boolean)
@@ -61,9 +47,17 @@ export default function Dashboard() {
   const priorities = [...metrics.tasks]
     .sort((a, b) => {
       const rank = { high: 0, medium: 1, low: 2 };
-      return rank[a.priority] - rank[b.priority] || a.sort_order - b.sort_order;
+      return (
+        Number(a.status === "done") - Number(b.status === "done") ||
+        rank[a.priority] - rank[b.priority] ||
+        a.sort_order - b.sort_order
+      );
     })
-    .slice(0, 4);
+    .slice(0, 5);
+  const remaining = metrics.tasks.length - metrics.done;
+  const urgent = metrics.tasks.filter(
+    (t) => t.priority === "high" && t.status !== "done",
+  ).length;
   const {
     active: activeProjects,
     completed: completedProjects,
@@ -158,353 +152,332 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="dashboard-welcome">
-        <div>
-          <div className="dashboard-date">
-            <span className="live-dot" />
-            <time dateTime={today}>
-              {displayDate(today, {
-                weekday: "long",
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })}
-            </time>
-          </div>
-          <h1>
-            {salutation}, {firstName}.
-          </h1>
-          <p>A little clarity for everything you’re working towards.</p>
-        </div>
-        <Button variant="primary" icon={Plus} onClick={() => openForm("task")}>
-          Add a task
-        </Button>
-      </div>
-
-      <div className="dashboard-section-title">
-        <div>
-          <span className="overline">YOUR WORKSPACE</span>
-          <h2>At a glance</h2>
-        </div>
-        <button
-          className="cycle-chip"
-          onClick={() => openForm("cycle", asRecord(cycle))}
-          aria-label={`Edit ${displayMonth(cycle.month)} cycle`}
-        >
-          <CalendarDays size={15} />
-          <span>{displayMonth(cycle.month)}</span>
-          <ChevronRight size={14} />
-        </button>
-      </div>
-      <section
-        className="metrics-grid dashboard-metrics"
-        aria-label="Progress overview"
-      >
-        <MetricCard
-          icon={CircleDollarSign}
-          iconTone="accent"
-          label="Course sales"
-          value={
-            <>
-              {metrics.sales}
-              <span> / {cycle.sales_target}</span>
-            </>
-          }
-          detail="Paid sales this cycle"
-          progress={percentage(metrics.sales, cycle.sales_target)}
-          onClick={() => setPage("course")}
-        />
-        <MetricCard
-          icon={TrendingUp}
-          iconTone="gold"
-          label="Revenue"
-          value={currency(metrics.revenue)}
-          detail={`of ${currency(cycle.revenue_target)} target`}
-          progress={percentage(metrics.revenue, cycle.revenue_target)}
-          onClick={() => setPage("course")}
-        />
-        <MetricCard
-          icon={UsersRound}
-          iconTone="secondary"
-          label="Client outreach"
-          value={
-            <>
-              {metrics.outreach}
-              <span> / {cycle.outreach_target}</span>
-            </>
-          }
-          detail="Outreach actions today"
-          progress={percentage(metrics.outreach, cycle.outreach_target)}
-          onClick={() => setPage("pipeline")}
-        />
-        <MetricCard
-          icon={Clapperboard}
-          iconTone="highlight"
-          label="Creative projects"
-          value={
-            <>
-              {metrics.projectsDone}
-              <span> / {cycle.projects_target}</span>
-            </>
-          }
-          detail="Completed this week"
-          progress={percentage(metrics.projectsDone, cycle.projects_target)}
-          onClick={() => setPage("studio")}
-        />
+      <section className="summary-grid" aria-label="Progress overview">
+        {[
+          {
+            label: "Course sales",
+            value: metrics.sales,
+            target: cycle.sales_target,
+            page: "course" as const,
+          },
+          {
+            label: "Revenue",
+            value: metrics.revenue,
+            target: cycle.revenue_target,
+            page: "course" as const,
+            money: true,
+          },
+          {
+            label: "Outreach today",
+            value: metrics.outreach,
+            target: cycle.outreach_target,
+            page: "pipeline" as const,
+          },
+          {
+            label: "Projects this week",
+            value: metrics.projectsDone,
+            target: cycle.projects_target,
+            page: "studio" as const,
+          },
+        ].map(({ label, value, target, page, money }) => (
+          <button
+            key={label}
+            className="panel summary-item"
+            onClick={() => setPage(page)}
+          >
+            <span>
+              {label}
+              <ArrowUpRight size={17} />
+            </span>
+            <strong>{money ? currency(value) : value}</strong>
+            {target > 0 && (
+              <small title={money ? currency(target) : undefined}>
+                {" "}
+                of {money ? compactTarget(target) : target}
+              </small>
+            )}
+          </button>
+        ))}
       </section>
-
       <div className="dashboard-board">
-        <section className="panel dashboard-tasks">
-          <SectionHeading
-            title="Today’s tasks"
-            sub={`${metrics.done} of ${metrics.tasks.length} completed`}
-            action={
-              <TextLink onClick={() => setPage("day")} arrow={false}>
-                View all
-              </TextLink>
-            }
-          />
+        <TaskActivity />
+        <section className="panel daily-card">
+          <div className="dashboard-title">
+            <h2>Daily progress</h2>
+            <button aria-label="Open My Day" onClick={() => setPage("day")}>
+              <ArrowUpRight size={17} />
+            </button>
+          </div>
+          <div className="daily-arc">
+            <svg viewBox="0 0 240 128" aria-hidden="true">
+              <path d="M12 116a108 108 0 0 1 216 0" pathLength="100" />
+              {metrics.done > 0 && (
+                <path
+                  className="arc-value"
+                  d="M12 116a108 108 0 0 1 216 0"
+                  pathLength="100"
+                  strokeDasharray={
+                    percentage(metrics.done, metrics.tasks.length) + " 100"
+                  }
+                />
+              )}
+            </svg>
+            <strong>{percentage(metrics.done, metrics.tasks.length)}%</strong>
+          </div>
+          <div className="daily-breakdown">
+            <div>
+              Completed<strong>{metrics.done}</strong>
+            </div>
+            <div>
+              Remaining<strong>{remaining}</strong>
+            </div>
+            <div>
+              High priority<strong>{urgent}</strong>
+            </div>
+          </div>
+        </section>
+        <section className="panel dashboard-tasks" aria-label="Today’s tasks">
+          <div className="dashboard-title task-title">
+            <h2>Today’s tasks</h2>
+            <span
+              aria-label={
+                metrics.done + " of " + metrics.tasks.length + " completed"
+              }
+            >
+              {metrics.done}/{metrics.tasks.length}
+            </span>
+            <Button onClick={() => setPage("day")}>View all</Button>
+            <Button
+              variant="primary"
+              icon={Plus}
+              onClick={() => openForm("task")}
+            >
+              Add task
+            </Button>
+          </div>
+          {priorities.length > 0 && (
+            <div className="task-columns">
+              <span>Task name</span>
+              <span>Category</span>
+              <span>Priority</span>
+              <span>Estimate</span>
+            </div>
+          )}
           <div className="dashboard-task-list">
             {priorities.length ? (
-              priorities.map((task, index) => (
-                <div
-                  className={`dashboard-task task-${taskTone(index)}`}
-                  key={task.id}
-                >
+              priorities.map((task) => (
+                <div className="dashboard-task" key={task.id}>
                   <Checkbox
                     checked={task.status === "done"}
                     onChange={() => toggle(task)}
-                    label={`${task.status === "done" ? "Reopen" : "Complete"} ${task.title}`}
+                    label={
+                      (task.status === "done" ? "Reopen " : "Complete ") +
+                      task.title
+                    }
                   />
                   <button
-                    className={`dashboard-task-copy ${task.status === "done" ? "completed" : ""}`}
+                    className="dashboard-task-copy"
                     onClick={() => openForm("task", asRecord(task))}
                   >
-                    <strong>{task.title}</strong>
-                    <small>
-                      {task.category}
-                      {task.estimated_minutes > 0 &&
-                        ` · ${task.estimated_minutes} min`}
-                    </small>
+                    <strong
+                      className={task.status === "done" ? "completed" : ""}
+                    >
+                      {task.title}
+                    </strong>
                   </button>
-                  <span className="dashboard-task-priority">
+                  <span className="task-category">
+                    <i className="task-dot" data-category={task.category} />
+                    {task.category}
+                  </span>
+                  <span
+                    className="dashboard-task-priority"
+                    data-level={task.status === "done" ? "done" : task.priority}
+                  >
                     {task.status === "done" ? "Done" : task.priority}
+                  </span>
+                  <span className="task-estimate">
+                    {task.estimated_minutes
+                      ? task.estimated_minutes + " min"
+                      : "—"}
                   </span>
                 </div>
               ))
             ) : (
               <EmptyState
                 icon={ListTodo}
-                title="A clear day starts here"
-                text="Add a task or choose an outcome to focus on."
-                action={
-                  <Button
-                    variant="ghost"
-                    icon={Plus}
-                    onClick={() => openForm("task")}
-                  >
-                    Add a task
-                  </Button>
-                }
+                title="No tasks for today"
+                text="Use Add task to plan your day."
               />
             )}
           </div>
-          <button
-            className="dashboard-panel-link"
-            onClick={() => setPage("day")}
-          >
-            <span>Open my daily plan</span>
-            <ArrowRight size={15} />
-          </button>
+        </section>
+        <section className="panel dashboard-upcoming">
+          <SectionHeading
+            title="Coming up"
+            action={<CalendarClock size={17} className="muted-icon" />}
+          />
+          {followups.length ? (
+            <div className="dashboard-upcoming-list">
+              {followups.map((item) => (
+                <button
+                  key={`${item.page}-${item.id}`}
+                  onClick={() => setPage(item.page)}
+                >
+                  <span className="dashboard-date-tile">
+                    <strong>
+                      {displayDate(item.date, { day: "numeric" })}
+                    </strong>
+                    <small>{displayDate(item.date, { month: "short" })}</small>
+                  </span>
+                  <span className="dashboard-upcoming-copy">
+                    <strong>{item.title}</strong>
+                    <small>
+                      {item.category}
+                      {item.date < today ? " · overdue" : ""}
+                    </small>
+                  </span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="dashboard-upcoming-empty">
+              <span>
+                <CalendarClock size={19} />
+              </span>
+              <strong>All clear for now</strong>
+              <p>Deadlines and follow-ups will appear here.</p>
+            </div>
+          )}
+        </section>
+      </div>
+      <div className="dashboard-more">
+        <section className="panel project-overview">
+          <SectionHeading
+            title="Project overview"
+            sub="All projects in your studio"
+            action={
+              <TextLink onClick={() => setPage("studio")} arrow={false}>
+                View all
+              </TextLink>
+            }
+          />
+          <div className="project-overview-body">
+            <div
+              className="project-ring"
+              style={{ background: projectRing }}
+              role="img"
+              aria-label={`${totalProjects} total projects: ${activeProjects.length} active and ${completedProjects} completed`}
+            >
+              <div>
+                <strong>{totalProjects}</strong>
+                <span>projects</span>
+              </div>
+            </div>
+            <div className="project-legend">
+              <div>
+                <span className="legend-dot active" />
+                <span>Active</span>
+                <strong>{activeProjects.length}</strong>
+              </div>
+              <div>
+                <span className="legend-dot complete" />
+                <span>Completed</span>
+                <strong>{completedProjects}</strong>
+              </div>
+            </div>
+          </div>
+          {activeProjects.length ? (
+            <div className="project-preview-list">
+              {activeProjects.slice(0, 2).map((project) => (
+                <button
+                  key={project.id}
+                  onClick={() => openForm("project", asRecord(project))}
+                >
+                  <span>
+                    <strong>{project.title}</strong>
+                    <small>{project.stage}</small>
+                  </span>
+                  <ChevronRight size={15} />
+                </button>
+              ))}
+            </div>
+          ) : (
+            <button
+              className="dashboard-panel-link"
+              onClick={() => openForm("project")}
+            >
+              <span>
+                {totalProjects
+                  ? "Start another project"
+                  : "Create your first project"}
+              </span>
+              <Plus size={15} />
+            </button>
+          )}
         </section>
 
-        <div className="dashboard-stack">
-          <section className="panel project-overview">
-            <SectionHeading
-              title="Project overview"
-              sub="All projects in your studio"
-              action={
-                <TextLink onClick={() => setPage("studio")} arrow={false}>
-                  View all
-                </TextLink>
-              }
-            />
-            <div className="project-overview-body">
-              <div
-                className="project-ring"
-                style={{ background: projectRing }}
-                role="img"
-                aria-label={`${totalProjects} total projects: ${activeProjects.length} active and ${completedProjects} completed`}
-              >
-                <div>
-                  <strong>{totalProjects}</strong>
-                  <span>projects</span>
-                </div>
-              </div>
-              <div className="project-legend">
-                <div>
-                  <span className="legend-dot active" />
-                  <span>Active</span>
-                  <strong>{activeProjects.length}</strong>
-                </div>
-                <div>
-                  <span className="legend-dot complete" />
-                  <span>Completed</span>
-                  <strong>{completedProjects}</strong>
-                </div>
-              </div>
-            </div>
-            {activeProjects.length ? (
-              <div className="project-preview-list">
-                {activeProjects.slice(0, 2).map((project) => (
-                  <button
-                    key={project.id}
-                    onClick={() => openForm("project", asRecord(project))}
-                  >
-                    <span>
-                      <strong>{project.title}</strong>
-                      <small>{project.stage}</small>
-                    </span>
-                    <ChevronRight size={15} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <button
-                className="dashboard-panel-link"
-                onClick={() => openForm("project")}
-              >
-                <span>
-                  {totalProjects
-                    ? "Start another project"
-                    : "Create your first project"}
-                </span>
-                <Plus size={15} />
+        <section className="panel next-chapter-card">
+          <div className="next-chapter-top">
+            <span>
+              <Radio size={18} />
+            </span>
+            <small>NEXT CHAPTER</small>
+          </div>
+          {upcomingSession ? (
+            <>
+              <h2>{upcomingSession.title}</h2>
+              <p>
+                {displayDate(upcomingSession.session_date)}
+                {upcomingSession.guest
+                  ? ` · With ${upcomingSession.guest}`
+                  : ` · ${upcomingSession.status}`}
+              </p>
+              <button onClick={() => setPage("chapter")}>
+                Open Next Chapter <ArrowRight size={14} />
               </button>
-            )}
-          </section>
-
-          <section className="cycle-focus-card">
-            <div className="cycle-focus-top">
-              <span className="cycle-focus-icon">
-                <Sparkles size={17} />
-              </span>
-              <span>YOUR {displayMonth(cycle.month).toUpperCase()} CYCLE</span>
-              <button
-                aria-label="Edit cycle goals"
-                onClick={() => openForm("cycle", asRecord(cycle))}
-              >
-                <ArrowUpRight size={16} />
+            </>
+          ) : (
+            <>
+              <h2>No upcoming session</h2>
+              <p>Usually scheduled on {weekdayNames[cycle.session_day]}s</p>
+              <button onClick={() => openForm("session")}>
+                Plan a session <ArrowRight size={14} />
               </button>
-            </div>
-            <h2>{cycle.theme || "Set your focus"}</h2>
-            <p>
-              {cycle.objective ||
-                "Give this cycle a clear direction by adding an objective."}
-            </p>
+            </>
+          )}
+        </section>
+        <section className="panel cycle-focus-card">
+          <div className="cycle-focus-top">
+            <span className="cycle-focus-icon">
+              <Sparkles size={17} />
+            </span>
+            <span>{displayMonth(cycle.month).toUpperCase()} CYCLE</span>
             <button
-              className="cycle-focus-link"
+              aria-label="Edit cycle goals"
               onClick={() => openForm("cycle", asRecord(cycle))}
             >
-              View cycle goals <ArrowRight size={14} />
+              <ArrowUpRight size={16} />
             </button>
-          </section>
-        </div>
-
-        <div className="dashboard-stack dashboard-agenda">
-          <section className="panel dashboard-upcoming">
-            <SectionHeading
-              title="Coming up"
-              sub="Deadlines and follow-ups"
-              action={<CalendarClock size={17} className="muted-icon" />}
-            />
-            {followups.length ? (
-              <div className="dashboard-upcoming-list">
-                {followups.map((item) => (
-                  <button
-                    key={`${item.page}-${item.id}`}
-                    onClick={() => setPage(item.page)}
-                  >
-                    <span className="dashboard-date-tile">
-                      <strong>
-                        {displayDate(item.date, { day: "numeric" })}
-                      </strong>
-                      <small>
-                        {displayDate(item.date, { month: "short" })}
-                      </small>
-                    </span>
-                    <span className="dashboard-upcoming-copy">
-                      <strong>{item.title}</strong>
-                      <small>
-                        {item.category}
-                        {item.date < today ? " · overdue" : ""}
-                      </small>
-                    </span>
-                    <ChevronRight size={15} />
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="dashboard-upcoming-empty">
-                <span>
-                  <CalendarClock size={19} />
-                </span>
-                <strong>All clear for now</strong>
-                <p>Deadlines and follow-ups will appear here.</p>
-              </div>
-            )}
-          </section>
-
-          <section className="next-chapter-card">
-            <div className="next-chapter-top">
-              <span>
-                <Radio size={18} />
-              </span>
-              <small>NEXT CHAPTER</small>
-            </div>
-            {upcomingSession ? (
-              <>
-                <h2>{upcomingSession.title}</h2>
-                <p>
-                  {displayDate(upcomingSession.session_date)}
-                  {upcomingSession.guest
-                    ? ` · With ${upcomingSession.guest}`
-                    : ` · ${upcomingSession.status}`}
-                </p>
-                <button onClick={() => setPage("chapter")}>
-                  Open Next Chapter <ArrowRight size={14} />
-                </button>
-              </>
-            ) : (
-              <>
-                <h2>Make space for the next conversation.</h2>
-                <p>
-                  No session planned yet · Weekly rhythm:{" "}
-                  {weekdayNames[cycle.session_day]}s
-                </p>
-                <button onClick={() => openForm("session")}>
-                  Plan a session <ArrowRight size={14} />
-                </button>
-              </>
-            )}
-          </section>
-        </div>
-      </div>
-
-      <section className="panel goal-engine-panel">
-        <div className="section-heading">
-          <div>
-            <span className="overline">MONTHLY GOAL ENGINE</span>
-            <h2>What this month requires from you</h2>
-            <p>
-              Your operating cycle translated into measurable weekly and daily
-              commitments.
-            </p>
           </div>
-          <button onClick={() => openForm("cycle", asRecord(cycle))}>
-            Edit monthly goals <ArrowUpRight size={14} />
+          <h2>{cycle.theme || "Set your focus"}</h2>
+          <p>
+            {cycle.objective ||
+              "Give this cycle a clear direction by adding an objective."}
+          </p>
+          <button
+            className="cycle-focus-link"
+            onClick={() => openForm("cycle", asRecord(cycle))}
+          >
+            Edit cycle goals <ArrowRight size={14} />
           </button>
-        </div>
+        </section>
+      </div>
+      <details className="panel goal-engine-panel">
+        <summary>
+          <span>{displayMonth(cycle.month)} targets</span>
+          <ChevronDown size={18} />
+        </summary>
         <div className="goal-engine-grid">
           <div className="goal-engine-item">
             <strong>Course sales</strong>
@@ -605,7 +578,7 @@ export default function Dashboard() {
             </small>
           </div>
         </div>
-      </section>
+      </details>
     </div>
   );
 }

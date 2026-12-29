@@ -14,7 +14,6 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
 import { asRecord, useApp } from "../lib/store";
 import { addDays, displayDate } from "../lib/date";
@@ -178,7 +177,8 @@ export default function MyDay() {
         <strong>{task.title}</strong>
         <span>
           <span
-            className={`category-dot ${task.category === "Course Growth" ? "gold" : task.category === "Creative Studio" ? "highlight" : task.category === "Client Pipeline" ? "secondary" : "accent"}`}
+            className="category-dot task-dot"
+            data-category={task.category}
           />
           {task.category}
           {task.scheduled_time && (
@@ -235,7 +235,7 @@ export default function MyDay() {
       <PageHeader
         eyebrow="YOUR DAILY WORKSPACE"
         title="My Day"
-        description="Make a little space for your most important work."
+        description="Choose priorities, schedule tasks, and review your day."
         actions={
           <>
             <Button icon={Focus} onClick={() => setFocus(!focus)}>
@@ -288,12 +288,7 @@ export default function MyDay() {
         <div className="day-main">
           <section className="panel day-progress-card">
             <div>
-              <span className="overline">DAILY PROGRESS</span>
-              <h2>
-                {done === tasks.length && tasks.length > 0
-                  ? "A day well spent."
-                  : "Progress, one task at a time."}
-              </h2>
+              <h2>Daily progress</h2>
               <p>
                 {done} completed <span>·</span> {tasks.length - done} remaining
               </p>
@@ -309,7 +304,7 @@ export default function MyDay() {
           <section className="panel task-panel">
             <SectionHeading
               title="Priority outcomes"
-              sub="The important things you want to move forward."
+
               action={<Pill tone="accent">{priorities.length} / 3</Pill>}
             />
             <div className="day-task-list">
@@ -339,7 +334,7 @@ export default function MyDay() {
               <section className="panel task-panel">
                 <SectionHeading
                   title="Your plan"
-                  sub="Everything else on your list for this day."
+
                   action={
                     <button className="plain-action" onClick={addTask}>
                       <Plus size={15} /> Add task
@@ -460,9 +455,9 @@ export default function MyDay() {
               <div className="aside-icon">
                 <Clock3 size={19} />
               </div>
-              <span className="overline">MAKE TIME FOR THE WORK</span>
+
               <h2>Your time budget</h2>
-              <p>Plan with your available hours in mind.</p>
+
               <div className="time-total">
                 <strong>{formatMinutes(totalMinutes)}</strong>
                 <span>planned</span>
@@ -485,10 +480,7 @@ export default function MyDay() {
               )}
             </section>
             <section className="panel schedule-card">
-              <SectionHeading
-                title="Timeboxes"
-                sub="Only tasks with a chosen time appear here."
-              />
+              <SectionHeading title="Timeboxes" />
               <div className="schedule-list">
                 {scheduled.length ? (
                   scheduled.map((task) => (
@@ -519,15 +511,6 @@ export default function MyDay() {
                 )}
               </div>
             </section>
-            <div className="day-quote">
-              <span>
-                <Sparkles size={17} />
-              </span>
-              <p>
-                “Small steps, consistently taken, create meaningful momentum.”
-              </p>
-              <small>A NOTE TO YOURSELF</small>
-            </div>
           </aside>
         )}
       </div>

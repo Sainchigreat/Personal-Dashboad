@@ -196,9 +196,9 @@ export default function Cloud() {
   return (
     <div className="page-wrap cloud-page">
       <PageHeader
-        eyebrow="Momentum AI"
+        eyebrow="SYSTEM"
         title="Momentum Cloud"
-        description="The live Supabase backend behind your workspace: database, API, planner and the AI suggestion engine."
+        description="Check your Supabase connection and review planning suggestions."
         actions={
           <Button
             variant="secondary"

@@ -177,9 +177,9 @@ export default function Settings() {
   return (
     <div className="page-wrap settings-page">
       <PageHeader
-        eyebrow="MAKE IT YOURS"
+        eyebrow="SYSTEM"
         title="Settings"
-        description="Shape your operating system around the way you work."
+        description="Manage your profile, appearance, monthly cycles, and routines."
       />
       <div className="settings-tabs">
         <Tabs

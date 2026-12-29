@@ -76,9 +76,9 @@ export default function Chapter() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="THE FUTURE OF CREATIVITY"
+        eyebrow="WORKSTREAMS"
         title="Next Chapter"
-        description="A conversation about the future of creativity."
+        description="Plan sessions, prepare guests, and track follow-up content."
         actions={
           <Button
             variant="primary"

@@ -150,9 +150,9 @@ export default function Review() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="PAUSE. REFLECT. RESET."
+        eyebrow="WORKSPACE"
         title="Weekly Review"
-        description="Notice the progress, learn from the work, and plan what comes next."
+        description="Review completed work and set priorities for next week."
       />
       <div className="day-toolbar review-toolbar">
         <div className="day-date">

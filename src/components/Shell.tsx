@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  Activity,
+  PanelLeft,
+  Layers,
+  ChevronsUpDown,
   ArrowRight,
   BarChart3,
   Bell,
@@ -36,7 +38,7 @@ import { Button, IconButton, Logo, Modal } from "./UI";
 type NavItem = { page: Page; label: string; icon: LucideIcon };
 const groups: Array<{ title: string; items: NavItem[] }> = [
   {
-    title: "WORKSPACE",
+    title: "GENERAL",
     items: [
       { page: "command", label: "Command Centre", icon: LayoutGrid },
       { page: "day", label: "My Day", icon: CheckSquare2 },
@@ -45,7 +47,7 @@ const groups: Array<{ title: string; items: NavItem[] }> = [
     ],
   },
   {
-    title: "YOUR WORK",
+    title: "MY WORK",
     items: [
       { page: "course", label: "Course Growth", icon: CircleDollarSign },
       { page: "studio", label: "Creative Studio", icon: Clapperboard },
@@ -131,11 +133,33 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     auth,
     notice,
   } = useApp();
+  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickOpen, setQuickOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [workspaceOpen, setWorkspaceOpen] = useState(false);
+  const cyclePicker = (
+    <label className="cycle-select">
+      <CalendarDays size={15} />
+      <span className="sr-only">Select operating cycle</span>
+      <select
+        value={cycle.id}
+        onChange={(event) => selectCycle(event.target.value)}
+      >
+        {data.cycles
+          .slice()
+          .sort((a, b) => b.month.localeCompare(a.month))
+          .map((item) => (
+            <option key={item.id} value={item.id}>
+              {displayMonth(item.month)}
+              {item.status === "archived" ? " · archived" : ""}
+            </option>
+          ))}
+      </select>
+      <ChevronDown size={13} />
+    </label>
+  );
   const selectedPage = allNav.find((item) => item.page === page);
   const initials =
     data.settings.name
@@ -211,20 +235,51 @@ export default function Shell({ children }: { children: React.ReactNode }) {
     window.addEventListener("keydown", listener);
     return () => window.removeEventListener("keydown", listener);
   }, []);
+  useEffect(() => {
+    function dismiss(e: PointerEvent) {
+      if (!(e.target instanceof Element)) return;
+      if (!e.target.closest(".workspace-switcher")) setWorkspaceOpen(false);
+      if (!e.target.closest(".popover-anchor")) {
+        setQuickOpen(false);
+        setAlertsOpen(false);
+      }
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setQuickOpen(false);
+        setWorkspaceOpen(false);
+        setAlertsOpen(false);
+        setMobileOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
   function navigate(target: Page) {
     setPage(target);
     setMobileOpen(false);
+    setWorkspaceOpen(false);
     setQuickOpen(false);
     setAlertsOpen(false);
   }
   return (
-    <div className="app-shell">
+    <div className={collapsed ? "app-shell compact-shell" : "app-shell"}>
       {mobileOpen && (
         <div className="mobile-overlay" onClick={() => setMobileOpen(false)} />
       )}
       <aside className={`sidebar ${mobileOpen ? "mobile-open" : ""}`}>
         <div className="sidebar-brand">
-          <Logo />
+          <button
+            className="brand-home"
+            aria-label="Momentum OS home"
+            onClick={() => navigate("command")}
+          >
+            <Logo />
+          </button>
           <button
             className="mobile-close"
             aria-label="Close navigation"
@@ -241,13 +296,18 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             onClick={() => setWorkspaceOpen((value) => !value)}
           >
             <span className="workspace-icon">
-              {page === "team" ? <UsersRound size={14} /> : <Sparkles size={14} />}
+              {page === "team" ? (
+                <UsersRound size={14} />
+              ) : (
+                <Layers size={17} />
+              )}
             </span>
             <span>
-              <strong>{page === "team" ? "Team workspace" : "My workspace"}</strong>
-              <small>{page === "team" ? "Shared" : "Personal"}</small>
+              <strong>
+                {page === "team" ? "Team workspace" : "My workspace"}
+              </strong>
             </span>
-            <ChevronDown size={14} />
+            <ChevronsUpDown size={15} />
           </button>
           {workspaceOpen && (
             <div className="workspace-menu" role="menu">
@@ -256,7 +316,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 className={page !== "team" ? "active" : ""}
                 onClick={() => {
                   navigate("command");
-                  setWorkspaceOpen(false);
                 }}
               >
                 <Sparkles size={14} />
@@ -270,7 +329,6 @@ export default function Shell({ children }: { children: React.ReactNode }) {
                 className={page === "team" ? "active" : ""}
                 onClick={() => {
                   navigate("team");
-                  setWorkspaceOpen(false);
                 }}
               >
                 <UsersRound size={14} />
@@ -289,34 +347,31 @@ export default function Shell({ children }: { children: React.ReactNode }) {
               {group.items.map((item) => (
                 <button
                   key={item.page}
+                  aria-current={page === item.page ? "page" : undefined}
+                  title={item.label}
+                  aria-label={item.label}
                   className={`nav-item ${page === item.page ? "active" : ""}`}
                   onClick={() => navigate(item.page)}
                 >
                   <item.icon size={17} strokeWidth={1.7} />
                   <span>{item.label}</span>
-                  {page === item.page && <span className="nav-active-dot" />}
                 </button>
               ))}
             </div>
           ))}
+          {data.cycles.length > 1 && cyclePicker}
         </nav>
         <div className="sidebar-bottom">
-          <button className="cycle-side" onClick={() => navigate("settings")}>
-            <div className="cycle-side-top">
-              <span>OPERATING CYCLE</span>
-              <Activity size={14} />
-            </div>
-            <strong>{displayMonth(cycle.month)}</strong>
-            <small>
-              <span />{" "}
-              {cycle.status === "active" ? "Active cycle" : "Viewing history"}
-            </small>
-          </button>
           {auth.previewEnabled && (
-            <div className="preview-label">Sandbox preview · not private</div>
+            <div className="preview-label">
+              {auth.browserDemo
+                ? "Sample data · Local preview"
+                : "Sandbox preview · not private"}
+            </div>
           )}
           <button
             className="profile-button"
+            aria-label="Profile and settings"
             onClick={() => navigate("settings")}
           >
             <span className="avatar">{initials}</span>
@@ -329,7 +384,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
       <div className="main-shell">
-        <header className="topbar">
+        <header className={page === "command" ? "topbar" : "topbar module-bar"}>
           <button
             className="mobile-menu icon-button"
             aria-label="Open navigation"
@@ -338,39 +393,39 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <Menu size={19} />
           </button>
           <div className="breadcrumbs">
-            <span>Workspace</span>
-            <ChevronRight size={14} />
-            <strong>{selectedPage?.label}</strong>
+            <IconButton
+              className="collapse-nav"
+              icon={PanelLeft}
+              label={collapsed ? "Expand navigation" : "Collapse navigation"}
+              onClick={() => setCollapsed(!collapsed)}
+            />
+            {page === "command" ? (
+              <div className="command-heading">
+                <h1>{selectedPage?.label}</h1>
+                <time dateTime={today}>
+                  {displayDate(today, {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                    year: "numeric",
+                  })}
+                </time>
+              </div>
+            ) : null}
           </div>
           <div className="top-actions">
             <button
               className="search-trigger"
-              aria-label="Search workspace ⌘ K"
+              aria-label="Search workspace"
               onClick={() => setSearchOpen(true)}
             >
               <Search size={15} />
               <span>Search workspace</span>
-              <kbd aria-hidden="true">⌘ K</kbd>
+              <kbd aria-hidden="true">
+                {navigator.platform.includes("Mac") ? "⌘ K" : "Ctrl K"}
+              </kbd>
             </button>
-            <label className="cycle-select">
-              <CalendarDays size={15} />
-              <span className="sr-only">Select operating cycle</span>
-              <select
-                value={cycle.id}
-                onChange={(event) => selectCycle(event.target.value)}
-              >
-                {data.cycles
-                  .slice()
-                  .sort((a, b) => b.month.localeCompare(a.month))
-                  .map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {displayMonth(item.month)}
-                      {item.status === "archived" ? " · archived" : ""}
-                    </option>
-                  ))}
-              </select>
-              <ChevronDown size={13} />
-            </label>
+            {cyclePicker}
             <div className="popover-anchor">
               <IconButton
                 icon={Bell}
@@ -449,15 +504,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
-        <main className="main-content">
-          {children}
-          <footer className="app-footer">
-            <span>Make progress, at your own pace.</span>
-            <span>
-              MOMENTUM OS <i>•</i> YOUR PERSONAL WORKSPACE
-            </span>
-          </footer>
-        </main>
+        <main className="main-content">{children}</main>
       </div>
       {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
       {notice && (

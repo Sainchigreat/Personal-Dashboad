@@ -42,6 +42,153 @@
       });
     else showWarning();
   }
+  // Only the standalone demo opts into these fictional records. Dates follow
+  // the first visit, and subsequent visits keep the viewer's changes.
+  function sampleWorkspace(data, today) {
+    const date = (offset) =>
+      new Date(Date.parse(today + "T12:00:00Z") + offset * 86400000)
+        .toISOString()
+        .slice(0, 10);
+    const cycle = data.cycles[0];
+    Object.assign(cycle, {
+      month: today.slice(0, 7),
+      theme: "Grow the design studio",
+      objective: "Reach new clients and release the next design course.",
+      sales_target: 68,
+      revenue_target: 1000000,
+      outreach_target: 20,
+      projects_target: 4,
+      chapter_content_target: 2,
+      course_days: "2,3,5",
+      session_day: 5,
+    });
+    data.settings.onboarding_completed = 1;
+    const add = (name, fields) => {
+      const row = {
+        ...defaults[name],
+        id: id(),
+        user_id: data.settings.user_id,
+        created_at: now(),
+        updated_at: now(),
+        ...fields,
+      };
+      data[name].push(row);
+      return row;
+    };
+    const timed = (n) => date(n) + "T09:00:00.000Z";
+    const titles = [
+      ["Follow up with warm course leads", "Course Growth", "high", 30],
+      ["Send proposals to shortlisted clients", "Client Pipeline", "high", 45],
+      ["Finalize the studio campaign visuals", "Creative Studio", "medium", 60],
+      [
+        "Draft a carousel on creative direction",
+        "Personal Brand",
+        "medium",
+        30,
+      ],
+      ["Prepare questions for the guest session", "Next Chapter", "low", 20],
+      ["Review the morning prospect report", "Client Pipeline", "high", 15],
+      ["Publish the course announcement", "Course Growth", "medium", 20],
+      ["Organize brand references", "Creative Studio", "low", 15],
+    ];
+    for (const [i, [title, category, priority, minutes]] of titles.entries()) {
+      add("tasks", {
+        cycle_id: cycle.id,
+        title,
+        category,
+        priority,
+        estimated_minutes: minutes,
+        sort_order: i,
+        due_date: today,
+        status: i >= 5 ? "done" : "todo",
+        completed_at: i >= 5 ? timed(0) : null,
+      });
+    }
+    [2, 5, 3, 7, 4, 6].forEach((count, i) => {
+      for (let j = 0; j < count; j++) {
+        const [title, category, priority, minutes] = titles[j];
+        add("tasks", {
+          title,
+          category,
+          priority,
+          estimated_minutes: minutes,
+          sort_order: j,
+          due_date: date(i - 6),
+          status: "done",
+          completed_at: timed(i - 6),
+        });
+      }
+    });
+    for (let i = 0; i < 6; i++) {
+      for (let j = 0; j < [3, 2, 2, 1, 3, 1][i]; j++) {
+        const [title, category, priority, minutes] =
+          titles[(j + i + 3) % titles.length];
+        add("tasks", {
+          title,
+          category,
+          priority,
+          estimated_minutes: minutes,
+          sort_order: 10 + j,
+          due_date: date(i - 6),
+          status: "todo",
+        });
+      }
+    }
+    const product = add("products", {
+      name: "Graphic Design with AI",
+      price: 14900,
+      active: 1,
+    });
+    for (let i = 1; i <= 32; i++)
+      add("sales", {
+        cycle_id: cycle.id,
+        product_id: product.id,
+        buyer: "Sample student " + i,
+        amount: 14900,
+        status: "paid",
+        source: "Referral",
+        sale_date: today,
+      });
+    for (let i = 1; i <= 12; i++) {
+      const prospect = add("prospects", {
+        company:
+          ["Forma Studio", "Northlight", "Oak & Ink"][i - 1] ||
+          "Sample client " + i,
+        status: "Contacted",
+        follow_up_date: i === 1 ? date(1) : null,
+      });
+      add("interactions", {
+        prospect_id: prospect.id,
+        kind: "outreach",
+        channel: "Email",
+        occurred_date: today,
+        summary: "Sent portfolio",
+      });
+    }
+    [
+      "Studio campaign",
+      "Brand guidelines",
+      "Launch graphics",
+      "Event poster",
+    ].forEach((title, i) => {
+      add("projects", {
+        cycle_id: cycle.id,
+        title,
+        type: "Design",
+        stage: ["Design Execution", "Review", "Completed", "Completed"][i],
+        priority: "medium",
+        deadline: i < 2 ? date(i + 2) : null,
+        completed_at: i >= 2 ? timed(0) : null,
+      });
+    });
+    add("chapter_sessions", {
+      cycle_id: cycle.id,
+      title: "Building a creative practice",
+      session_date: date(4),
+      status: "Planning",
+    });
+  }
+
   function load() {
     let stored = null;
     try {
@@ -85,6 +232,10 @@
       task.due_date = today;
       task.cycle_id = cycle?.id || null;
     });
+    if (data.showSampleWorkspace) {
+      delete data.showSampleWorkspace;
+      sampleWorkspace(data, today);
+    }
     return {
       data,
       generatedDays: [today],

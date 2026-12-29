@@ -78,9 +78,9 @@ export default function Brand() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="SHARE WHAT YOU’RE BUILDING"
+        eyebrow="WORKSTREAMS"
         title="Personal Brand"
-        description="Collect ideas, tell better stories, and build a body of work."
+        description="Capture ideas, plan posts, and track what you publish."
         actions={
           <Button
             variant="primary"

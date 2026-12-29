@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { addDays, displayDate, weekStart } from "../lib/date";
+import { addDays, displayDate, displayMonth, weekStart } from "../lib/date";
 import { useApp } from "../lib/store";
 import { Button, IconButton, PageHeader, SectionHeading } from "../components/UI";
 import {
@@ -354,9 +354,9 @@ export default function Goals() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="ONE CONNECTED HIERARCHY"
+        eyebrow="PLANNING"
         title="Goals"
-        description="Monthly outcomes → weekly targets → daily deliverables. Progress comes from real records, never from ticking a box."
+        description="Connect monthly goals to weekly targets and daily tasks."
       />
 
       <div className="day-toolbar review-toolbar">
@@ -395,13 +395,12 @@ export default function Goals() {
 
       <section className="review-intro">
         <div>
-          <span className="overline">PERSONAL WORKSPACE · {bounds.start.slice(0, 7)}</span>
+          <span className="overline">{displayMonth(bounds.start.slice(0, 7))}</span>
           <h2>
             {monthly.length} monthly · {weekly.length} weekly goals
           </h2>
           <p>
-            Reporting period {week} to {end}. Personal goals are private; only
-            goals explicitly marked “Shared with team” appear in a team context.
+            {displayDate(week)} – {displayDate(end)} · Only goals you mark “Shared with team” are visible to your team.
           </p>
         </div>
         <span className="review-intro-icon">
@@ -413,7 +412,7 @@ export default function Goals() {
         <div className="panel goal-empty">
           <SectionHeading
             title="Start with one monthly outcome"
-            sub="Then break it into weekly targets and connect the daily tasks that move it forward. Nothing from another account is seeded here."
+            sub="Choose a specific result you can measure by the end of the month."
           />
           <form onSubmit={addMonthly} className="goal-create">
             <input

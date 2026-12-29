@@ -47,9 +47,9 @@ export default function Pipeline() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="BUILD MEANINGFUL CONNECTIONS"
+        eyebrow="WORKSTREAMS"
         title="Client Pipeline"
-        description="Thoughtful research. Better conversations. Real opportunities."
+        description="Manage prospects, log outreach, and follow up with clients."
         actions={
           <>
             <Button icon={Plus} onClick={() => openForm("prospect")}>

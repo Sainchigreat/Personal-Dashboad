@@ -14,32 +14,18 @@ export function Logo({ compact = false }: { compact?: boolean }) {
     >
       <span className="logo-mark">
         <svg
-          width="21"
-          height="21"
-          viewBox="0 0 24 24"
-          fill="none"
+          width="37"
+          height="30"
+          viewBox="0 0 37 30"
+          fill="currentColor"
           aria-hidden="true"
         >
-          <path
-            d="M4.5 17.5V6.5L11.8 13.4L19.5 6.5V17.5"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-          <path
-            d="M4.5 17.5L11.8 10.8L19.5 17.5"
-            stroke="currentColor"
-            strokeOpacity=".48"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
+          <path d="M0 26 10 4h7L7 26zm10 0L20 4h7L17 26zm10 0L30 4h6l-1 22h-7l.8-11L24 26z" />
         </svg>
       </span>
       {!compact && (
         <span className="logo-name">
-          momentum<span>OS</span>
+          Momentum<span>OS</span>
         </span>
       )}
     </div>

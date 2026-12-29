@@ -58,9 +58,9 @@ export default function Studio() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="MAKE SOMETHING MEANINGFUL"
+        eyebrow="WORKSTREAMS"
         title="Creative Studio"
-        description="From first idea to finished work—and everything it can become."
+        description="Track briefs, deadlines, and design work from concept to delivery."
         actions={
           <Button
             variant="primary"

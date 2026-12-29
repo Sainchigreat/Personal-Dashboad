@@ -52,9 +52,9 @@ export default function Course() {
   return (
     <div className="page-wrap">
       <PageHeader
-        eyebrow="BUILD YOUR BUSINESS"
+        eyebrow="WORKSTREAMS"
         title="Course Growth"
-        description="Turn meaningful conversations into sustainable growth."
+        description="Track course sales, enquiries, promotions, and campaigns."
         actions={
           <>
             <Button icon={Plus} onClick={() => openForm("lead")}>

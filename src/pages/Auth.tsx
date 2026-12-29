@@ -1,5 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { ArrowRight, LockKeyhole, ShieldCheck, UserRoundPlus } from "lucide-react";
+import {
+  ArrowRight,
+  LockKeyhole,
+  ShieldCheck,
+  UserRoundPlus,
+} from "lucide-react";
 import { api, setCsrf, setPreviewToken } from "../lib/api";
 import { browserStorage } from "../lib/storage";
 import { invitationToken } from "../lib/invite";
@@ -21,7 +26,9 @@ export default function Auth({
   const joining = Boolean(inviteToken);
   // Both options are always visible. A brand-new deployment starts on sign-up;
   // returning visitors start on sign-in and can switch with one click.
-  const [mode, setMode] = useState<Mode>(status.needsSetup ? "signup" : "signin");
+  const [mode, setMode] = useState<Mode>(
+    status.needsSetup ? "signup" : "signin",
+  );
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
@@ -95,29 +102,23 @@ export default function Auth({
       </div>
       <div className="auth-wrap">
         <div className="auth-copy">
-          <div className="eyebrow">
-            <span className="eyebrow-dot" /> MADE FOR YOUR MOMENTUM
-          </div>
           <h1>
             Make room for
             <br />
             <em>what matters.</em>
           </h1>
           <p>
-            One thoughtful place for your work, your ideas, and everything
-            you’re building. Create a private workspace or sign back in.
+            Plan your day, track your projects, and see how your work adds up
+            each week.
           </p>
-          <div className="auth-orbit">
-            <div />
-            <div />
-            <span>
-              <Logo compact />
-            </span>
-          </div>
         </div>
         <div className="auth-card">
           <div className="auth-icon">
-            {signingUp ? <UserRoundPlus size={20} /> : <LockKeyhole size={20} />}
+            {signingUp ? (
+              <UserRoundPlus size={20} />
+            ) : (
+              <LockKeyhole size={20} />
+            )}
           </div>
           <h2>
             {joining
@@ -137,7 +138,11 @@ export default function Auth({
           </p>
 
           {!joining && (
-            <div className="auth-tabs auth-switch" role="tablist" aria-label="Account access">
+            <div
+              className="auth-tabs auth-switch"
+              role="tablist"
+              aria-label="Account access"
+            >
               <button
                 type="button"
                 role="tab"
@@ -267,14 +272,16 @@ export default function Auth({
                 Open sandbox preview <ArrowRight size={16} />
               </button>
               <p className="preview-warning">
-                Preview access is not private. Use a normal deployment for
-                personal data.
+                This preview uses sample data. Keep personal information out of
+                it.
               </p>
             </>
           )}
-          <div className="auth-foot">
-            <ShieldCheck size={15} /> Your workspace, thoughtfully protected.
-          </div>
+          {!status.previewEnabled && (
+            <div className="auth-foot">
+              <ShieldCheck size={15} /> Your personal workspace is private.
+            </div>
+          )}
         </div>
       </div>
     </main>
