@@ -127,7 +127,7 @@ describe("platform-wide authentication", () => {
     expect(source).toContain('role="tablist"');
     expect(source).toContain('status.needsSetup ? "signup" : "signin"');
     expect(source).toContain('name="name"');
-    expect(source).toContain("minLength={signingUp ? 12 : undefined}");
+    expect(source).toContain("minLength={signingUp ? 6 : undefined}");
     const css = readFileSync(
       join(process.cwd(), "src/styles/auth.css"),
       "utf8",
@@ -141,6 +141,13 @@ describe("platform-wide authentication", () => {
     const created = await register(alice, "Alice", "alice@example.com", "a-strong-test-password");
     expect(created.status).toBe(200);
     expect(created.body.csrfToken).toBeTruthy();
+  });
+
+  it("accepts six characters and rejects five", async () => {
+    const email = "minimum@example.com";
+    expect((await register(anonymous(), "Six", email, "abc12")).status).toBe(400);
+    expect((await register(anonymous(), "Six", email, "abc123")).status).toBe(200);
+    expect((await login(anonymous(), email, "abc123")).status).toBe(200);
   });
 
   it("3. gives the new account an independent, clean workspace", async () => {

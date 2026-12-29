@@ -1,3 +1,5 @@
+import PasswordField from "../components/PasswordField";
+import GoogleButton from "../components/GoogleButton";
 import { optionalNav } from "../components/Shell";
 import WeekdayPicker from "../components/WeekdayPicker";
 import { preferences, enabledTools } from "../lib/workspace";
@@ -49,6 +51,7 @@ export default function Settings() {
     auth,
     signOut,
   } = useApp();
+  const [deletionCredential, setDeletionCredential] = useState("");
   const [tab, setTab] = useState("general");
   const [saving, setSaving] = useState(false);
   const settings = data.settings;
@@ -584,7 +587,7 @@ export default function Settings() {
               <section className="panel settings-section danger-section">
                 <SectionHeading
                   title="Delete account"
-                  sub="Irreversible. Requires your password and a typed confirmation. Other active team members must be removed first."
+                  sub="This permanently removes your account and its records."
                 />
                 <form
                   className="danger-form"
@@ -609,7 +612,7 @@ export default function Settings() {
                     try {
                       await api("/account", {
                         method: "DELETE",
-                        body: { password, confirm },
+                        body: auth.googleOnly ? { credential: deletionCredential, confirm } : { password, confirm },
                       });
                       toast("Account deleted.");
                       await signOut();
@@ -623,19 +626,17 @@ export default function Settings() {
                     }
                   }}
                 >
-                  <label>
-                    Password
-                    <input
-                      name="password"
-                      type="password"
-                      autoComplete="current-password"
-                    />
-                  </label>
+                  {auth.googleOnly ? (
+                    <div>
+                      <GoogleButton onCredential={setDeletionCredential} />
+                      {deletionCredential && <span role="status">Google account selected</span>}
+                    </div>
+                  ) : <PasswordField required autoComplete="current-password" />}
                   <label>
                     Type DELETE MY ACCOUNT
                     <input name="confirm" placeholder="DELETE MY ACCOUNT" />
                   </label>
-                  <Button type="submit" variant="danger">
+                  <Button type="submit" variant="danger" disabled={auth.googleOnly && !deletionCredential}>
                     Delete my account
                   </Button>
                 </form>

@@ -1,3 +1,5 @@
+import PasswordField from "../components/PasswordField";
+import GoogleButton from "../components/GoogleButton";
 import { useState, type FormEvent } from "react";
 import { ArrowRight } from "lucide-react";
 import { api, setCsrf, setPreviewToken } from "../lib/api";
@@ -27,24 +29,62 @@ export default function Auth({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<{
+    email: string;
+    credential: string;
+  } | null>(null);
   const signingUp = joining || mode === "signup";
 
   function switchMode(next: Mode) {
+    setLink(null);
     setMode(next);
     setError("");
     setSuccess("");
   }
 
+  async function continueWithGoogle(credential: string, password?: string) {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await api<{ csrfToken: string } | { linkEmail: string }>(
+        "/auth/google",
+        {
+          method: "POST",
+          body: { credential, password, inviteToken: inviteToken || undefined },
+        },
+      );
+      if ("linkEmail" in result) {
+        setLink({ email: result.linkEmail, credential });
+        return;
+      }
+      setCsrf(result.csrfToken);
+      if (joining) history.replaceState(null, "", "/");
+      await onAuthenticated();
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Unable to sign in with Google.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (link)
+      return continueWithGoogle(
+        link.credential,
+        String(new FormData(event.currentTarget).get("password") || ""),
+      );
     setError("");
     setSuccess("");
     setBusy(true);
     const fields = new FormData(event.currentTarget);
     try {
       const password = String(fields.get("password") || "");
-      if (signingUp && password.length < 12) {
-        setError("Use a password with at least 12 characters.");
+      if (signingUp && password.length < 6) {
+        setError("Use a password with at least 6 characters.");
         return;
       }
       const body: Record<string, string> = {
@@ -157,44 +197,66 @@ export default function Auth({
             <a href="/">Keep current account</a>
           </div>
         ) : (
-          <form onSubmit={submit} className="auth-form">
-            {signingUp && (
-              <label>
-                Name
-                <input
-                  name="name"
-                  placeholder="Your name"
+          <form
+            onSubmit={submit}
+            className="auth-form"
+            key={link ? "link" : mode}
+          >
+            {link ? (
+              <>
+                <div>
+                  Link Google to <strong>{link.email}</strong>
+                </div>
+                <PasswordField
+                  label="Current Momentum password"
                   required
-                  minLength={1}
-                  maxLength={100}
-                  autoComplete="name"
+                  autoComplete="current-password"
                 />
-              </label>
+              </>
+            ) : (
+              <>
+                {status.googleEnabled && !status.browserDemo && (
+                  <>
+                    <GoogleButton onCredential={continueWithGoogle} />
+                    <div className="auth-divider">
+                      <span>or</span>
+                    </div>
+                  </>
+                )}
+                {signingUp && (
+                  <label>
+                    Name
+                    <input
+                      name="name"
+                      placeholder="Your name"
+                      required
+                      minLength={1}
+                      maxLength={100}
+                      autoComplete="name"
+                    />
+                  </label>
+                )}
+                <label>
+                  Email address
+                  <input
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    required
+                    autoComplete="email"
+                  />
+                </label>
+                <PasswordField
+                  minLength={signingUp ? 6 : undefined}
+                  maxLength={200}
+                  placeholder={
+                    signingUp ? "6 characters minimum" : "Enter your password"
+                  }
+                  required
+                  autoComplete={signingUp ? "new-password" : "current-password"}
+                />
+              </>
             )}
-            <label>
-              Email address
-              <input
-                name="email"
-                type="email"
-                placeholder="you@example.com"
-                required
-                autoComplete="email"
-              />
-            </label>
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                minLength={signingUp ? 12 : undefined}
-                maxLength={200}
-                placeholder={
-                  signingUp ? "12 characters minimum" : "Enter your password"
-                }
-                required
-                autoComplete={signingUp ? "new-password" : "current-password"}
-              />
-            </label>
 
             {error && (
               <div className="form-error" role="alert">
@@ -209,14 +271,30 @@ export default function Auth({
             <button className="button primary wide" disabled={busy}>
               {busy
                 ? "Please wait…"
-                : joining
-                  ? "Create team account"
-                  : mode === "signup"
-                    ? "Create account"
-                    : "Sign in"}{" "}
+                : link
+                  ? "Link and sign in"
+                  : joining
+                    ? "Create team account"
+                    : mode === "signup"
+                      ? "Create account"
+                      : "Sign in"}{" "}
               <ArrowRight size={16} />
             </button>
+            {link && (
+              <button
+                type="button"
+                className="button secondary wide"
+                onClick={() => switchMode(mode)}
+              >
+                Cancel
+              </button>
+            )}
           </form>
+        )}
+        {status.googleEnabled && !status.browserDemo && (
+          <a className="privacy-link" href="/privacy.html" target="_blank" rel="noreferrer">
+            Privacy policy
+          </a>
         )}
         {status.previewEnabled && !joining && (
           <>

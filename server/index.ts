@@ -1,4 +1,5 @@
 import "dotenv/config";
+import { googleClientId, googleCookie, challengeOptions, verifyGoogle } from "./google";
 import express, {
   type NextFunction,
   type Request,
@@ -43,12 +44,16 @@ app.set("trust proxy", 1);
 const supabaseOrigin = (process.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 app.use(
   helmet({
+    crossOriginOpenerPolicy: { policy: "same-origin-allow-popups" },
     contentSecurityPolicy:
       process.env.NODE_ENV === "production"
         ? {
             directives: {
               ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+              "script-src": ["'self'", "https://accounts.google.com/gsi/client"],
+              "frame-src": ["'self'", "https://accounts.google.com/gsi/"],
               "connect-src": [
+                "https://accounts.google.com/gsi/",
                 "'self'",
                 ...(supabaseOrigin ? [supabaseOrigin] : []),
               ],
@@ -61,7 +66,7 @@ app.use(express.json({ limit: "1mb" }));
 app.use(withDbContext);
 app.use("/api", async (_req, res, next) => {
   res.set("Cache-Control", "no-store");
-  res.set("X-Momentum-API", "projects-v1");
+  res.set("X-Momentum-API", "google-v1");
   next();
 });
 
@@ -74,6 +79,7 @@ type UserSession = {
   csrf_token: string;
   email: string;
   account_type: "owner" | "team";
+  google_only: number;
 };
 async function getSession(req: Request): Promise<UserSession | undefined> {
   const cookie = (req.headers.cookie || "")
@@ -91,7 +97,8 @@ async function getSession(req: Request): Promise<UserSession | undefined> {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(token)) return undefined;
   return await db
     .prepare(
-      `SELECT s.user_id,s.csrf_token,u.email,u.account_type
+      `SELECT s.user_id,s.csrf_token,u.email,u.account_type,
+         CASE WHEN u.password_hash='!google' THEN 1 ELSE 0 END AS google_only
        FROM auth_sessions s JOIN users u ON u.id=s.user_id
        WHERE s.token_hash=? AND s.expires_at>?
        AND (u.account_type='owner' OR EXISTS (
@@ -221,6 +228,8 @@ app.get("/api/auth/status", async (req, res) => {
     authenticated: Boolean(session),
     needsSetup: count.count === 0,
     previewEnabled: preview,
+    googleEnabled: process.env.NODE_ENV === "production",
+    googleOnly: Boolean(session?.google_only),
     csrfToken: session?.csrf_token || null,
     email: session?.email || null,
     accountType: session?.account_type || null,
@@ -233,126 +242,188 @@ app.get("/api/auth/status", async (req, res) => {
       : null,
   });
 });
+app.get("/api/auth/google/challenge", (_req, res) => {
+  const nonce = randomToken();
+  res.cookie(googleCookie, nonce, { ...challengeOptions, maxAge: 3600000 });
+  res.json({ nonce, clientId: googleClientId });
+});
+
+async function hasAccess(user: { id: string; account_type: string }) {
+  return user.account_type !== "team" || Boolean(
+    await db.prepare("SELECT 1 FROM team_members WHERE user_id=? AND status='active'").get(user.id),
+  );
+}
+
+const inviteField = z.string().regex(/^[A-Za-z0-9_-]{20,100}$/).optional();
+app.post("/api/auth/google", authThrottle, async (req, res) => {
+  const { credential, inviteToken, password } = z.object({
+    credential: z.string().min(1).max(8192),
+    inviteToken: inviteField,
+    password: z.string().max(200).optional(),
+  }).strict().parse(req.body);
+  const claims = await verifyGoogle(req, credential);
+  if (!claims) return res.status(401).json({ error: "Google sign-in expired or failed. Try again." });
+  const { sub, email } = claims;
+  type Account = { id: string; google_sub: string | null; account_type: string; password_hash: string };
+  // A verified subject identifies a returning user even if their email changed.
+  const existing = (await db.prepare(
+    "SELECT id,google_sub,account_type,password_hash FROM users WHERE google_sub=?",
+  ).get(sub) ?? await db.prepare(
+    "SELECT id,google_sub,account_type,password_hash FROM users WHERE lower(email)=?",
+  ).get(email)) as Account | undefined;
+  if (existing) {
+    if (inviteToken) return res.status(409).json({ error: "This email already has a Momentum account." });
+    if (!(await hasAccess(existing)) || (existing.google_sub && existing.google_sub !== sub))
+      return res.status(403).json({ error: "This account is unavailable." });
+    if (!existing.google_sub) {
+      if (!password) return res.json({ linkEmail: email });
+      if (!(await bcrypt.compare(password, existing.password_hash)))
+        return res.status(401).json({ error: "Incorrect password." });
+      const linked = await db.prepare(
+        "UPDATE users SET google_sub=? WHERE id=? AND google_sub IS NULL",
+      ).run(sub, existing.id);
+      if (linked.changes !== 1) return res.status(409).json({ error: "Sign in again to continue." });
+    }
+    res.clearCookie(googleCookie, challengeOptions);
+    return res.json({ csrfToken: (await setSession(res, existing.id)).csrfToken });
+  }
+  if (password) return res.status(409).json({ error: "Account no longer available." });
+  if (inviteToken && !email.endsWith("@gmail.com") && !claims.hd)
+    return res.status(403).json({ error: "Use email and password for this team invitation." });
+  res.clearCookie(googleCookie, challengeOptions);
+  return registerAccount(res, {
+    name: (claims.name?.trim() || email.split("@")[0]).slice(0, 100),
+    email, inviteToken, googleSub: sub,
+  });
+});
+
 app.post("/api/auth/register", authThrottle, async (req, res, next) => {
   try {
     const input = z
       .object({
         name: z.string().trim().min(1).max(100),
         email: z.string().trim().email().max(254),
-        password: z.string().min(12).max(200),
-        inviteToken: z
-          .string()
-          .regex(/^[A-Za-z0-9_-]{20,100}$/)
-          .optional(),
+        password: z.string().min(6, "Use at least 6 characters.").max(200),
+        inviteToken: inviteField,
       })
       .strict()
       .parse(req.body);
-    const email = input.email.toLowerCase();
-
-    // Multi-user platform: any new email may create its OWN independent
-    // workspace. The first account is no longer a special private-owner setup,
-    // and no other account inherits the personal plan (see server/personalPlan.ts).
-    if (!input.inviteToken) {
-      if (
-        await db.prepare("SELECT id FROM users WHERE lower(email)=?").get(email)
-      )
-        return res
-          .status(409)
-          .json({ error: "This email already has an account. Please sign in." });
-      const passwordHash = await bcrypt.hash(input.password, 12);
-      // Recheck after the asynchronous hash: registration must stay idempotent.
-      if (
-        await db.prepare("SELECT id FROM users WHERE lower(email)=?").get(email)
-      )
-        return res
-          .status(409)
-          .json({ error: "This email already has an account. Please sign in." });
-      const userId = id();
-      await createWorkspace(userId, email, passwordHash, input.name);
-      return res.json({ csrfToken: (await setSession(res, userId)).csrfToken });
-    }
-
-    // Invitation flow is preserved exactly: team accounts get a profile and
-    // team access only, never an owner's personal workspace.
-    const lookup = async () =>
-      (await db
-        .prepare(
-          "SELECT id,workspace_id,role,email FROM team_invites WHERE token_hash=? AND expires_at>? AND accepted_at IS NULL",
-        )
-        .get(hashInvite(input.inviteToken!), Date.now())) as
-        | {
-            id: string;
-            workspace_id: string;
-            role: "manager" | "member";
-            email: string;
-          }
-        | undefined;
-    const beforeHash = await lookup();
-    if (!beforeHash || beforeHash.email.toLowerCase() !== email)
-      return res.status(403).json({
-        error:
-          "This invitation is invalid, expired, or addressed to another email.",
-      });
-    const passwordHash = await bcrypt.hash(input.password, 12);
-    const userId = id(),
-      stamp = now();
-    await db.exec("BEGIN IMMEDIATE");
-    try {
-      const invite = await lookup();
-      if (!invite || invite.email.toLowerCase() !== email) {
-        await db.exec("ROLLBACK");
-        return res.status(403).json({
-          error: "This invitation is invalid, expired, or already used.",
-        });
-      }
-      if (await db.prepare("SELECT id FROM users WHERE lower(email)=?").get(email)) {
-        await db.exec("ROLLBACK");
-        return res.status(409).json({
-          error: "This email already has an account. Please sign in.",
-        });
-      }
-      await db
-        .prepare(
-          "INSERT INTO users(id,email,password_hash,account_type,created_at) VALUES (?,?,?,'team',?)",
-        )
-        .run(userId, email, passwordHash, stamp);
-      await db
-        .prepare(
-          "INSERT INTO settings(id,user_id,name,theme,auto_plan,daily_templates,created_at,updated_at) VALUES (?,?,?,'light',0,'[]',?,?)",
-        )
-        .run(id(), userId, input.name, stamp, stamp);
-      await db
-        .prepare(
-          "INSERT INTO team_members(id,workspace_id,user_id,role,status,joined_at) VALUES (?,?,?,?,'active',?)",
-        )
-        .run(id(), invite.workspace_id, userId, invite.role, stamp);
-      await db
-        .prepare(
-          "UPDATE team_invites SET accepted_at=? WHERE id=? AND accepted_at IS NULL",
-        )
-        .run(stamp, invite.id);
-      await db
-        .prepare(
-          "INSERT INTO team_activity(id,workspace_id,actor_user_id,action,entity_type,entity_id,summary,created_at) VALUES (?,?,?,'joined','member',?,?,?)",
-        )
-        .run(
-          id(),
-          invite.workspace_id,
-          userId,
-          userId,
-          `${input.name} joined the team`,
-          stamp,
-        );
-      await db.exec("COMMIT");
-    } catch (error) {
-      await db.exec("ROLLBACK");
-      throw error;
-    }
-    return res.json({ csrfToken: (await setSession(res, userId)).csrfToken });
+    return await registerAccount(res, input);
   } catch (error) {
     return next(error);
   }
 });
+
+async function registerAccount(
+  res: Response,
+  input: { name: string; email: string; inviteToken?: string } & (
+    { password: string; googleSub?: never } | { googleSub: string; password?: never }
+  ),
+) {
+  const email = input.email.toLowerCase();
+  const makeHash = () => input.password !== undefined ? bcrypt.hash(input.password, 12) : "!google";
+
+  // Multi-user platform: any new email may create its OWN independent
+  // workspace. The first account is no longer a special private-owner setup,
+  // and no other account inherits the personal plan (see server/personalPlan.ts).
+  if (!input.inviteToken) {
+    if (
+      await db.prepare("SELECT id FROM users WHERE lower(email)=?").get(email)
+    )
+      return res
+        .status(409)
+        .json({ error: "This email already has an account. Please sign in." });
+    const passwordHash = await makeHash();
+    // Recheck after the asynchronous hash: registration must stay idempotent.
+    if (
+      await db.prepare("SELECT id FROM users WHERE lower(email)=?").get(email)
+    )
+      return res
+        .status(409)
+        .json({ error: "This email already has an account. Please sign in." });
+    const userId = id();
+    await createWorkspace(userId, email, passwordHash, input.name, input.googleSub);
+    return res.json({ csrfToken: (await setSession(res, userId)).csrfToken });
+  }
+
+  // Invitation flow is preserved exactly: team accounts get a profile and
+  // team access only, never an owner's personal workspace.
+  const lookup = async () =>
+    (await db
+      .prepare(
+        "SELECT id,workspace_id,role,email FROM team_invites WHERE token_hash=? AND expires_at>? AND accepted_at IS NULL",
+      )
+      .get(hashInvite(input.inviteToken!), Date.now())) as
+      | {
+          id: string;
+          workspace_id: string;
+          role: "manager" | "member";
+          email: string;
+        }
+      | undefined;
+  const beforeHash = await lookup();
+  if (!beforeHash || beforeHash.email.toLowerCase() !== email)
+    return res.status(403).json({
+      error:
+        "This invitation is invalid, expired, or addressed to another email.",
+    });
+  const passwordHash = await makeHash();
+  const userId = id(),
+    stamp = now();
+  await db.exec("BEGIN IMMEDIATE");
+  try {
+    const invite = await lookup();
+    if (!invite || invite.email.toLowerCase() !== email) {
+      await db.exec("ROLLBACK");
+      return res.status(403).json({
+        error: "This invitation is invalid, expired, or already used.",
+      });
+    }
+    if (await db.prepare("SELECT id FROM users WHERE lower(email)=?").get(email)) {
+      await db.exec("ROLLBACK");
+      return res.status(409).json({
+        error: "This email already has an account. Please sign in.",
+      });
+    }
+    await db
+      .prepare(
+        "INSERT INTO users(id,email,password_hash,account_type,created_at,google_sub) VALUES (?,?,?,'team',?,?)",
+      )
+      .run(userId, email, passwordHash, stamp, input.googleSub ?? null);
+    await db
+      .prepare(
+        "INSERT INTO settings(id,user_id,name,theme,auto_plan,daily_templates,created_at,updated_at) VALUES (?,?,?,'light',0,'[]',?,?)",
+      )
+      .run(id(), userId, input.name, stamp, stamp);
+    await db
+      .prepare(
+        "INSERT INTO team_members(id,workspace_id,user_id,role,status,joined_at) VALUES (?,?,?,?,'active',?)",
+      )
+      .run(id(), invite.workspace_id, userId, invite.role, stamp);
+    await db
+      .prepare(
+        "UPDATE team_invites SET accepted_at=? WHERE id=? AND accepted_at IS NULL",
+      )
+      .run(stamp, invite.id);
+    await db
+      .prepare(
+        "INSERT INTO team_activity(id,workspace_id,actor_user_id,action,entity_type,entity_id,summary,created_at) VALUES (?,?,?,'joined','member',?,?,?)",
+      )
+      .run(
+        id(),
+        invite.workspace_id,
+        userId,
+        userId,
+        `${input.name} joined the team`,
+        stamp,
+      );
+    await db.exec("COMMIT");
+  } catch (error) {
+    await db.exec("ROLLBACK");
+    throw error;
+  }
+  return res.json({ csrfToken: (await setSession(res, userId)).csrfToken });
+}
 app.post("/api/auth/login", authThrottle, async (req, res, next) => {
   try {
     const input = z
@@ -373,16 +444,7 @@ app.post("/api/auth/login", authThrottle, async (req, res, next) => {
       user?.password_hash ||
         "$2b$12$C6UzMDM.H6dfI/f/IKcEe.ouQvB9ynvFq4EejZ4y4xO6K3mQZsVTa",
     );
-    const active =
-      user?.account_type !== "team" ||
-      Boolean(
-        await db
-          .prepare(
-            "SELECT 1 FROM team_members WHERE user_id=? AND status='active'",
-          )
-          .get(user.id),
-      );
-    if (!user || !matches || !active)
+    if (!user || !matches || !(await hasAccess(user)))
       return res.status(401).json({
         error: "Email or password is incorrect, or access is unavailable.",
       });
@@ -414,17 +476,23 @@ app.delete("/api/account", requireUser, async (req, res, next) => {
   try {
     const input = z
       .object({
-        password: z.string().min(1).max(200),
+        password: z.string().min(1).max(200).optional(),
+        credential: z.string().max(8192).optional(),
         confirm: z.literal("DELETE MY ACCOUNT"),
       })
       .strict()
       .parse(req.body);
     const userId = (res.locals.session as UserSession).user_id;
     const user = (await db
-      .prepare("SELECT id,password_hash FROM users WHERE id=?")
-      .get(userId)) as { id: string; password_hash: string } | undefined;
+      .prepare("SELECT id,password_hash,google_sub FROM users WHERE id=?")
+      .get(userId)) as { id: string; password_hash: string; google_sub: string | null } | undefined;
     if (!user) return res.status(404).json({ error: "Account not found." });
-    if (!(await bcrypt.compare(input.password, user.password_hash)))
+    if (user.password_hash === "!google") {
+      const verified = input.credential && await verifyGoogle(req, input.credential);
+      if (!verified || verified.sub !== user.google_sub)
+        return res.status(401).json({ error: "Confirm with the same Google account." });
+      res.clearCookie(googleCookie, challengeOptions);
+    } else if (!input.password || !(await bcrypt.compare(input.password, user.password_hash)))
       return res.status(401).json({ error: "Password does not match." });
 
     const others = (await db

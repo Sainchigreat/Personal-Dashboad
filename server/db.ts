@@ -99,6 +99,9 @@ function createSqliteBackend(): Db {
       .all()
       .map((column) => String((column as { name: unknown }).name));
   const userColumns = columns("users");
+  if (!userColumns.includes("google_sub"))
+    sqlite.exec("ALTER TABLE users ADD COLUMN google_sub TEXT");
+  sqlite.exec("CREATE UNIQUE INDEX IF NOT EXISTS users_google_sub_unique ON users (google_sub)");
   if (!userColumns.includes("account_type"))
     sqlite.exec(
       "ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'owner'",
@@ -317,6 +320,7 @@ export async function createWorkspace(
   email: string,
   passwordHash: string,
   name: string,
+  googleSub: string | null = null,
 ): Promise<void> {
   const stamp = now();
   const month = dateInZone("Africa/Lagos").slice(0, 7);
@@ -324,9 +328,9 @@ export async function createWorkspace(
   try {
     await db
       .prepare(
-        "INSERT INTO users (id,email,password_hash,created_at) VALUES (?,?,?,?)",
+        "INSERT INTO users (id,email,password_hash,created_at,google_sub) VALUES (?,?,?,?,?)",
       )
-      .run(userId, email.toLowerCase(), passwordHash, stamp);
+      .run(userId, email.toLowerCase(), passwordHash, stamp, googleSub);
     await db
       .prepare(
         `INSERT INTO settings (id,user_id,name,timezone,work_start,work_end,theme,auto_plan,daily_templates,created_at,updated_at)

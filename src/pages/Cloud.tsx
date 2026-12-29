@@ -1,3 +1,4 @@
+import PasswordField from "../components/PasswordField";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import type { Session } from "@supabase/supabase-js";
 import {
@@ -117,7 +118,7 @@ export default function Cloud() {
     setError("");
     setNotice("");
     try {
-      if (password.length < 12) throw new Error("Use a password of at least 12 characters.");
+      if (mode === "signup" && password.length < 6) throw new Error("Use a password of at least 6 characters.");
       const next =
         mode === "signup"
           ? await cloudSignUp(email.trim(), password, name.trim())
@@ -337,18 +338,14 @@ export default function Cloud() {
                     autoComplete="email"
                   />
                 </label>
-                <label>
-                  <span>Password</span>
-                  <input
-                    type="password"
-                    required
-                    minLength={12}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="At least 12 characters"
-                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  />
-                </label>
+                <PasswordField key={mode}
+                  required
+                  minLength={mode === "signup" ? 6 : undefined}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder={mode === "signup" ? "6 characters minimum" : "Enter your password"}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                />
                 <Button variant="primary" type="submit" disabled={Boolean(busy)}>
                   {mode === "signup" ? "Create workspace" : "Sign in"}
                 </Button>

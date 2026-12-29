@@ -1,3 +1,6 @@
+const tokenCheck = vi.hoisted(() => vi.fn());
+vi.mock("jose", () => ({ createRemoteJWKSet: () => ({}), jwtVerify: tokenCheck }));
+
 // Verifies the Netlify Functions wrapper + routing as far as this sandbox can:
 // real PostgreSQL engine via PGlite with `pg` mocked, so no network/secret is
 // needed. Covers the fail-closed check, both redirect path shapes, /health,
@@ -37,6 +40,7 @@ vi.mock("pg", async () => {
   await engine.exec(ddl);
   await engine.exec(goalDdl);
   await engine.exec(readFileSync(resolve(process.cwd(), "supabase/migrations/20261229000100_project_tools.sql"),"utf8"));
+  await engine.exec(readFileSync(resolve(process.cwd(), "supabase/migrations/20261229164319_google_identity.sql"),"utf8"));
   state.engine = engine;
   class Pool {
     async query(sql: string, params: unknown[] = []) {
@@ -231,5 +235,68 @@ describe("Netlify Functions wrapper", () => {
       { useCsrf: false },
     );
     expect(result.status).toBe(403);
+  });
+});
+
+describe("Google sign-in through the Netlify API", () => {
+  const google = (password?: string) =>
+    invoke("POST", "/api/auth/google", { credential: "test-credential", password });
+  async function challenge(sub: string, email: string) {
+    const result = await invoke("GET", "/api/auth/google/challenge");
+    const { nonce, clientId } = result.body;
+    expect(clientId).toMatch(/\.apps\.googleusercontent\.com$/);
+    cookie = "momentum_google_nonce=" + nonce;
+    const payload = { sub, email, email_verified: true, name: "Test User", nonce };
+    tokenCheck.mockResolvedValue({ payload });
+    return payload;
+  }
+
+  it("rejects missing cookies, invalid tokens, incorrect nonces and unverified emails", async () => {
+    cookie = "";
+    expect((await google()).status).toBe(401);
+    const payload = await challenge("google-test", "new@example.com");
+    tokenCheck.mockRejectedValueOnce(new Error("Invalid"));
+    expect((await google()).status).toBe(401);
+    expect(tokenCheck).toHaveBeenCalledWith("test-credential", expect.anything(),
+      expect.objectContaining({ algorithms: ["RS256"], audience: expect.stringMatching(/googleusercontent/) }));
+    tokenCheck.mockResolvedValueOnce({ payload: { ...payload, nonce: "wrong" } });
+    expect((await google()).status).toBe(401);
+    tokenCheck.mockResolvedValueOnce({ payload: { ...payload, email_verified: false } });
+    expect((await google()).status).toBe(401);
+  });
+
+  it("creates a Google workspace once, then signs into the same account", async () => {
+    for (const email of ["new@example.com", "renamed@example.com"]) {
+      await challenge("google-test", email);
+      const result = await google();
+      expect(result.status).toBe(200);
+      expect(result.body.csrfToken).toBeTruthy();
+      const session = result.multiValueHeaders?.["set-cookie"]?.find(
+        (value) => value.startsWith("momentum_session="),
+      );
+      expect(session).toBeTruthy();
+      cookie = session!.split(";")[0];
+      expect((await invoke("GET", "/api/auth/status")).body).toMatchObject({
+        email: "new@example.com", googleOnly: true, authenticated: true,
+      });
+      expect((await invoke("GET", "/api/bootstrap")).body.tasks).toHaveLength(0);
+    }
+    await challenge("someone-else", "new@example.com");
+    expect((await google()).status).toBe(403);
+  });
+
+  it("requires the existing password before linking and retains the original workspace", async () => {
+    const email = "owner@netlify.test";
+    await challenge("google-owner", email);
+    expect((await google()).body).toEqual({ linkEmail: email });
+    expect((await google("wrong")).status).toBe(401);
+    expect((await google("a-strong-test-password")).body.csrfToken).toBeTruthy();
+    await challenge("google-owner", email);
+    const result = await google();
+    expect(result.status).toBe(200);
+    cookie = result.multiValueHeaders!["set-cookie"].find(
+      (value) => value.startsWith("momentum_session="),
+    )!.split(";")[0];
+    expect((await invoke("GET", "/api/bootstrap")).body.tasks[0].title).toBe("Netlify persistence check");
   });
 });

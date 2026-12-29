@@ -38,6 +38,7 @@ vi.mock("pg", async () => {
   await engine.exec(ddl);
   await engine.exec(goalDdl);
   await engine.exec(readFileSync(resolve(process.cwd(), "supabase/migrations/20261229000100_project_tools.sql"),"utf8"));
+  await engine.exec(readFileSync(resolve(process.cwd(), "supabase/migrations/20261229164319_google_identity.sql"),"utf8"));
   state.engine = engine;
   class Pool {
     async query(sql: string, params: unknown[] = []) {

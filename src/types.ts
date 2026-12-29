@@ -349,6 +349,8 @@ export interface AuthStatus {
   accountType?: "owner" | "team" | null;
   theme?: ThemePreference | null;
   browserDemo?: boolean;
+  googleOnly?: boolean;
+  googleEnabled?: boolean;
 }
 export interface FormState {
   name: FormName;

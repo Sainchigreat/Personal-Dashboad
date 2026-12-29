@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
+  google_sub TEXT,
   account_type TEXT NOT NULL DEFAULT 'owner' CHECK(account_type IN ('owner','team')),
   created_at TEXT NOT NULL
 );
