@@ -176,6 +176,7 @@ describe("Netlify Functions wrapper", () => {
     const result = await invoke("GET", "/api/auth/status");
     expect(result.status).toBe(200);
     expect(result.body.needsSetup).toBe(true);
+    expect(result.body.googleEnabled).toBe(true);
   });
 
   it("serves /api/auth/status via the rewritten function path", async () => {
@@ -243,6 +244,9 @@ describe("Google sign-in through the Netlify API", () => {
     invoke("POST", "/api/auth/google", { credential: "test-credential", password });
   async function challenge(sub: string, email: string) {
     const result = await invoke("GET", "/api/auth/google/challenge");
+    const challengeCookie = result.headers["set-cookie"] || result.multiValueHeaders?.["set-cookie"]?.[0];
+    expect(challengeCookie).toContain("Secure");
+    expect(challengeCookie).toContain("HttpOnly");
     const { nonce, clientId } = result.body;
     expect(clientId).toMatch(/\.apps\.googleusercontent\.com$/);
     cookie = "momentum_google_nonce=" + nonce;

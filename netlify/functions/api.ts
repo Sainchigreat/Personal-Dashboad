@@ -83,6 +83,8 @@ export const handler = async (
     });
   }
   if (!wrapped) {
+    // Netlify does not guarantee NODE_ENV at function runtime.
+    if (process.env.NETLIFY_DEV !== "true") process.env.NODE_ENV = "production";
     process.env.MOMENTUM_IMPORT_ONLY = "1";
     process.env.DATA_DIR = process.env.DATA_DIR || "/tmp/momentum-data";
     const { app } = await import("../../server/index.ts");
